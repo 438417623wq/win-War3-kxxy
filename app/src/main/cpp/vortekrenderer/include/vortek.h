@@ -5,7 +5,10 @@
 #define MEMORY_POOL_MAX_SIZE 65536
 #define SERVER_RING_BUFFER_SIZE 4194304
 #define CLIENT_RING_BUFFER_SIZE 262144
-#define VORTEK_SERVER_PATH "/data/data/com.winlator/files/rootfs/tmp/.vortek/V0"
+#ifndef WINLATOR_PKG
+#define WINLATOR_PKG "com.winlator"
+#endif
+#define VORTEK_SERVER_PATH "/data/data/" WINLATOR_PKG "/files/rootfs/tmp/.vortek/V0"
 #define VK_HANDLE_BYTE_COUNT 8
 #define THREAD_POOL_NUM_THREADS 8
 #define SWAPCHAIN_STATUS_SUBOPTIMAL (1u<<3)

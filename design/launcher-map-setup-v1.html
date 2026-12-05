@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>War3 启动器 · 开始游戏页地图管理 + 游戏设定</title>
+<style>
+:root{
+  --bg:#0D1017; --panel:#141A24; --inset:#10151E;
+  --line:#2A3446; --line-2:#38445A;
+  --text:#E8ECF4; --text-2:#9AA6BA; --text-3:#66728A;
+  --ice:#8FD0FF; --ice-2:#B8D9F2; --warn:#E0A030; --ok:#3FBF7F; --bad:#E88A8A;
+  --brand:#1D5A8C; --brand-2:#174A75; --brand-line:#2F6694;
+  --sel:#14283A; --sel-line:#2F6694;
+  --btn:#1B2230;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:#07090D; color:var(--text);
+  font-family:"HarmonyOS Sans SC","MiSans","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  display:flex; flex-direction:column; align-items:center;
+  padding:20px 16px 28px; gap:14px;
+}
+.wrap{width:100%; max-width:1120px; display:flex; flex-direction:column; gap:12px}
+.head{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+.head h1{font-size:15px; font-weight:600}
+.head p{font-size:12px; color:var(--text-3)}
+
+.tabs{display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+.tabs .lab{font-size:11px; color:var(--text-3); margin-right:2px}
+.tab{
+  height:28px; padding:0 11px; border-radius:7px; cursor:pointer;
+  background:var(--btn); border:1px solid var(--line);
+  color:var(--text-2); font-size:12px; font-family:inherit;
+  display:inline-flex; align-items:center; gap:6px;
+}
+.tab:hover{color:var(--text); border-color:var(--line-2)}
+.tab.on{background:var(--sel); border-color:var(--sel-line); color:var(--ice)}
+
+.stage-box{
+  width:100%; aspect-ratio:960/432; position:relative;
+  border-radius:14px; overflow:hidden;
+  border:1px solid #1E2532; background:var(--bg);
+  box-shadow:0 18px 50px rgba(0,0,0,.55);
+}
+.stage{
+  position:absolute; top:0; left:0; width:960px; height:432px;
+  transform-origin:0 0; background:var(--bg);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+
+/* ---------- 顶栏 ---------- */
+.topbar{
+  height:46px; flex:0 0 46px; background:var(--panel);
+  display:flex; align-items:center; padding:0 12px 0 10px; gap:10px;
+}
+.icon-btn{
+  width:34px; height:34px; border-radius:8px; background:var(--btn);
+  border:1px solid var(--line); display:grid; place-items:center;
+  cursor:pointer; flex:0 0 34px;
+}
+.icon-btn svg{width:18px; height:18px; stroke:var(--text-2); fill:none;
+  stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.app-name{font-size:14px; color:var(--text)}
+.app-sub{font-size:12px; color:var(--text-3); flex:1}
+.chip{
+  height:25px; padding:0 10px; border-radius:13px; background:#12291F;
+  border:1px solid #1F4A36; color:var(--ok); font-size:12px;
+  display:inline-flex; align-items:center;
+}
+
+.body{flex:1; min-height:0; position:relative}
+.page{position:absolute; inset:0; display:none; padding:12px; gap:12px}
+.page.on{display:flex}
+
+/* ---------- 左列（保持现状） ---------- */
+.col-l{flex:1; min-width:0; display:flex; flex-direction:column; gap:10px}
+.hero{
+  flex:1; min-height:0; border-radius:12px; border:1px solid #24384E;
+  background:linear-gradient(315deg,#16283B 0%,#121B2A 50%,#151C29 100%);
+  padding:16px; display:flex; flex-direction:column;
+}
+.game{display:flex; align-items:center; gap:12px}
+.art{
+  width:56px; height:56px; flex:0 0 56px; border-radius:12px;
+  background:var(--sel); border:1px solid #2B4C68; display:grid; place-items:center;
+}
+.art svg{width:32px; height:32px; stroke:var(--ice); fill:none;
+  stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.game .t1{font-size:17px; color:var(--text)}
+.game .t2{font-size:11px; color:var(--ice); margin-top:3px}
+.launch{
+  flex:1; min-height:0; margin-top:14px; border-radius:16px;
+  border:1px solid var(--brand-line);
+  background:linear-gradient(180deg,#1D5A8C 0%,#174A75 100%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  cursor:pointer; gap:6px;
+}
+.launch svg{width:30px; height:30px; stroke:#fff; fill:none;
+  stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.launch .l1{font-size:19px; color:#fff}
+.launch .l2{font-size:12px; color:var(--ice-2); text-align:center; padding:0 16px}
+.path{
+  margin-top:10px; font-size:11px; color:var(--text-3);
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.quick{display:flex; gap:8px}
+.qcard{
+  flex:1; height:52px; border-radius:12px; background:var(--panel);
+  border:1px solid var(--line); padding:7px 10px; cursor:pointer;
+}
+.qcard .k{font-size:11px; color:var(--text-3)}
+.qcard .v{font-size:13px; color:var(--text); margin-top:2px}
+
+/* ---------- 右列：半屏地图管理（新版） ---------- */
+.col-r{
+  flex:1.08; min-width:0; border-radius:12px; background:var(--panel);
+  border:1px solid var(--line); display:flex; flex-direction:column; overflow:hidden;
+}
+.rhead{display:flex; align-items:center; gap:6px; padding:9px 9px 8px 12px}
+.rhead .h{font-size:13px; color:var(--text)}
+.rhead .cnt{font-size:11px; color:var(--text-3);
+  font-family:ui-monospace,Menlo,Consolas,monospace; margin-right:auto}
+.tbtn{
+  height:26px; padding:0 9px; border-radius:6px; background:var(--btn);
+  border:1px solid var(--line-2); color:var(--text-2); font-size:12px;
+  display:inline-flex; align-items:center; gap:5px; cursor:pointer; flex:0 0 auto;
+}
+.tbtn:hover{color:var(--text)}
+.tbtn.pri{background:var(--brand); border-color:var(--brand-line); color:#fff}
+.tbtn.danger{border-color:#5A2B2B; color:var(--bad); background:#221818}
+.tbtn svg{width:13px; height:13px; stroke:currentColor; fill:none;
+  stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+
+/* 分类 Tab + 目录 */
+.ftabs{
+  display:flex; align-items:center; gap:6px; padding:0 9px 8px 12px;
+  border-bottom:1px solid #1E2634;
+}
+.ftab{
+  height:24px; padding:0 9px; border-radius:6px; font-size:11.5px;
+  background:#111722; border:1px solid #1E2634; color:var(--text-3);
+  display:inline-flex; align-items:center; gap:5px; cursor:pointer;
+}
+.ftab b{font-weight:400; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:10.5px}
+.ftab.on{background:var(--sel); border-color:var(--sel-line); color:var(--ice)}
+.folder{
+  margin-left:auto; height:24px; padding:0 8px; border-radius:6px;
+  background:#111722; border:1px solid #1E2634; color:var(--text-2);
+  font-size:11px; display:inline-flex; align-items:center; gap:5px; cursor:pointer;
+  max-width:170px;
+}
+.folder span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.folder svg{width:12px; height:12px; stroke:var(--text-3); fill:none; stroke-width:2;
+  stroke-linecap:round; stroke-linejoin:round; flex:0 0 12px}
+
+/* 列表 */
+.maps{flex:1; min-height:0; padding:5px 6px; overflow:auto; display:flex; flex-direction:column; gap:2px}
+.maps::-webkit-scrollbar{width:4px}
+.maps::-webkit-scrollbar-thumb{background:#263041; border-radius:2px}
+.mitem{display:flex; align-items:center; gap:9px; padding:6px 7px; border-radius:8px; cursor:pointer}
+.mitem:hover{background:#18202C}
+.mitem.sel{background:var(--sel); box-shadow:inset 0 0 0 1px var(--sel-line)}
+.thumb{
+  width:40px; height:30px; flex:0 0 40px; border-radius:5px;
+  background:linear-gradient(135deg,#243B52,#16283A 60%,#101A26);
+  border:1px solid #2B4C68; display:grid; place-items:center; overflow:hidden;
+}
+.thumb svg{width:15px; height:15px; stroke:#5E7E9A; fill:none; stroke-width:1.6;
+  stroke-linecap:round; stroke-linejoin:round}
+.thumb.camp{background:linear-gradient(135deg,#3A2E1A,#241C10 60%,#17130B); border-color:#5A441A}
+.thumb.camp svg{stroke:#9A7B3C}
+.mtxt{min-width:0; flex:1}
+.mitem .n{font-size:12.5px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mitem .m{font-size:10.5px; color:var(--text-3); margin-top:1px;
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.badge{
+  height:18px; padding:0 6px; border-radius:9px; font-size:10px;
+  display:inline-flex; align-items:center; flex:0 0 auto;
+  background:#12291F; border:1px solid #1F4A36; color:var(--ok);
+}
+.badge.gray{background:#171C26; border-color:#28313F; color:var(--text-3)}
+.badge.gold{background:#2A2113; border-color:#5A441A; color:var(--warn)}
+
+/* 底部：已选地图卡 */
+.selcard{
+  flex:0 0 auto; display:flex; align-items:center; gap:10px;
+  padding:8px 9px 9px 10px; background:var(--inset); border-top:1px solid #1E2634;
+}
+.selcard .th{width:64px; height:48px; flex:0 0 64px; border-radius:6px}
+.selcard .info{min-width:0; flex:1}
+.selcard .n{font-size:12.5px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.selcard .m{font-size:10.5px; color:var(--text-3); margin-top:2px;
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.selcard .acts{display:flex; gap:6px; flex:0 0 auto}
+
+/* ---------- 游戏设定（全屏覆盖） ---------- */
+.overlay{position:absolute; inset:0; z-index:10; display:none; background:rgba(6,9,13,.86); padding:10px}
+.overlay.on{display:block}
+.setup{
+  width:100%; height:100%; border-radius:12px; background:var(--panel);
+  border:1px solid var(--line-2); display:flex; flex-direction:column; overflow:hidden;
+  box-shadow:0 12px 40px rgba(0,0,0,.6);
+}
+.setup-top{
+  height:40px; flex:0 0 40px; display:flex; align-items:center; gap:9px;
+  padding:0 10px 0 14px; border-bottom:1px solid #1E2634; background:#111722;
+}
+.setup-top .ic{
+  width:24px; height:24px; flex:0 0 24px; border-radius:6px; background:var(--sel);
+  border:1px solid #2B4C68; display:grid; place-items:center;
+}
+.setup-top .ic svg{width:13px; height:13px; stroke:var(--ice); fill:none; stroke-width:1.8;
+  stroke-linecap:round; stroke-linejoin:round}
+.setup-top .tt{font-size:14px; color:var(--text); white-space:nowrap}
+.setup-top .pp{font-size:11px; color:var(--text-3); flex:1;
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.setup-body{flex:1; min-height:0; display:flex; gap:10px; padding:10px}
+
+.pane{
+  border-radius:10px; background:#111722; border:1px solid #1E2634;
+  display:flex; flex-direction:column; overflow:hidden; min-height:0;
+}
+.pane-h{
+  height:28px; flex:0 0 28px; display:flex; align-items:center; gap:7px;
+  padding:0 10px; border-bottom:1px solid #1E2634;
+  font-size:11.5px; color:var(--text-2);
+}
+.pane-h em{font-style:normal; margin-left:auto; font-size:10.5px; color:var(--text-3);
+  font-family:ui-monospace,Menlo,Consolas,monospace}
+
+/* 左：地图信息 */
+.p-info{flex:0 0 248px}
+.pinfo-body{flex:1; min-height:0; overflow:auto; padding:9px 10px 10px}
+.pinfo-body::-webkit-scrollbar{width:4px}
+.pinfo-body::-webkit-scrollbar-thumb{background:#263041; border-radius:2px}
+.big-thumb{
+  width:100%; aspect-ratio:4/3; border-radius:8px; overflow:hidden;
+  border:1px solid #2B4C68; position:relative;
+  background:
+    radial-gradient(120% 90% at 30% 20%, rgba(143,208,255,.30), transparent 60%),
+    radial-gradient(90% 80% at 80% 80%, rgba(120,90,220,.28), transparent 60%),
+    linear-gradient(160deg,#1B2C40 0%,#141F2E 55%,#0F1722 100%);
+  display:grid; place-items:center;
+}
+.big-thumb.flat{aspect-ratio:16/10}
+.big-thumb.flat .logo{font-size:22px}
+  font-size:26px; font-weight:700; letter-spacing:2px; color:#DCE9F7;
+  text-shadow:0 2px 14px rgba(143,208,255,.55); font-style:italic;
+}
+.big-thumb .tag{
+  position:absolute; left:6px; bottom:6px; height:18px; padding:0 6px;
+  border-radius:9px; background:rgba(8,12,18,.72); border:1px solid #2B4C68;
+  font-size:10px; color:var(--ice); display:inline-flex; align-items:center;
+}
+.kv{margin-top:9px; display:flex; flex-direction:column; gap:3px}
+.kv div{display:flex; gap:8px; font-size:11px; line-height:1.5}
+.kv .k{color:var(--warn); flex:0 0 62px}
+.kv .v{color:var(--text); min-width:0; flex:1}
+.desc{
+  margin-top:8px; font-size:11px; line-height:1.6; color:var(--text-2);
+  white-space:pre-wrap;
+}
+.desc b{color:var(--ice); font-weight:400}
+
+/* 中：玩家槽位 */
+.p-slots{flex:1; min-width:0}
+.slots-body{flex:1; min-height:0; overflow:auto; padding:4px 6px 6px}
+.slots-body::-webkit-scrollbar{width:4px}
+.slots-body::-webkit-scrollbar-thumb{background:#263041; border-radius:2px}
+.force{
+  display:flex; align-items:center; gap:7px; height:22px; padding:0 4px;
+  font-size:11px; color:var(--warn);
+}
+.force em{font-style:normal; color:var(--text-3); font-size:10.5px;
+  font-family:ui-monospace,Menlo,Consolas,monospace}
+.srow{
+  display:grid; grid-template-columns:1.25fr 1fr 1fr .95fr 34px 1.15fr;
+  gap:5px; align-items:center; height:26px; padding:0 4px; border-radius:6px;
+}
+.srow:hover{background:#161E2A}
+.srow.hd{height:20px; color:var(--text-3); font-size:10px; position:sticky; top:0;
+  background:#111722; z-index:2}
+.srow .nm{font-size:11.5px; color:var(--text); white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis; display:flex; align-items:center; gap:5px}
+.srow .nm i{width:6px; height:6px; border-radius:50%; background:var(--ok); flex:0 0 6px}
+.srow .nm i.ai{background:var(--text-3)}
+.srow .nm i.off{background:#3A4354}
+.sel-box{
+  height:21px; border-radius:5px; background:#1B2230; border:1px solid #2A3446;
+  color:var(--text-2); font-size:10.5px; padding:0 6px;
+  display:flex; align-items:center; justify-content:space-between; gap:3px;
+  white-space:nowrap; overflow:hidden; cursor:pointer;
+}
+.sel-box.on{background:#16263A; border-color:var(--sel-line); color:var(--ice)}
+.sel-box.dis{opacity:.42; cursor:not-allowed}
+.sel-box::after{content:""; width:0; height:0; flex:0 0 auto;
+  border-left:3px solid transparent; border-right:3px solid transparent;
+  border-top:4px solid currentColor; opacity:.7}
+.swatch{
+  width:26px; height:16px; border-radius:4px; border:1px solid rgba(255,255,255,.22);
+  justify-self:center;
+}
+
+/* 右：高级选项 */
+.p-adv{flex:0 0 226px}
+.adv-body{flex:1; min-height:0; overflow:auto; padding:6px 9px}
+.adv-body::-webkit-scrollbar{width:4px}
+.adv-body::-webkit-scrollbar-thumb{background:#263041; border-radius:2px}
+.opt{display:flex; align-items:center; gap:8px; height:25px; font-size:11.5px; color:var(--text-2)}
+.opt .ck{
+  width:17px; height:17px; flex:0 0 17px; border-radius:4px; margin-left:auto;
+  background:#1B2230; border:1px solid #2A3446; display:grid; place-items:center;
+}
+.opt .ck.on{background:#1E3A2A; border-color:#2F6B4C}
+.opt .ck.on::after{content:""; width:8px; height:4px; margin-top:-2px;
+  border-left:2px solid var(--ok); border-bottom:2px solid var(--ok);
+  transform:rotate(-45deg)}
+.opt.dis{opacity:.45}
+.opt.dis .ck{background:#141A22}
+.opt .tagx{font-size:10px; color:var(--text-3); margin-left:6px}
+.adv-sep{height:1px; background:#1E2634; margin:5px 0}
+.opt-row{display:flex; align-items:center; gap:8px; height:27px; font-size:11.5px; color:var(--text-2)}
+.opt-row .sel-box{flex:1; height:23px}
+.opt-row .lab{flex:0 0 52px; color:var(--warn)}
+.adv-foot{
+  flex:0 0 auto; padding:8px 9px 9px; border-top:1px solid #1E2634;
+  display:flex; gap:6px;
+}
+.adv-foot .btn-big{flex:1; height:32px}
+.btn-big{
+  height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center;
+  font-size:13px; cursor:pointer; background:var(--btn); border:1px solid var(--line-2);
+  color:var(--text-2);
+}
+.btn-big.pri{background:linear-gradient(180deg,#1D5A8C,#174A75); border-color:var(--brand-line); color:#fff}
+.adv-note{font-size:10px; color:var(--text-3); line-height:1.5}
+
+/* ---------- 地图信息弹窗 ---------- */
+.modal{position:absolute; inset:0; z-index:20; display:none; background:rgba(6,9,13,.9);
+  align-items:center; justify-content:center; padding:14px}
+.modal.on{display:flex}
+.minfo{
+  width:640px; height:100%; border-radius:12px; background:var(--panel);
+  border:1px solid var(--line-2); display:flex; overflow:hidden;
+  box-shadow:0 12px 40px rgba(0,0,0,.6);
+}
+.minfo .l{flex:0 0 300px; padding:12px; display:flex; flex-direction:column; gap:8px}
+.minfo .r{flex:1; min-width:0; padding:12px 14px; display:flex; flex-direction:column; gap:8px}
+.minfo .ttl{font-size:14px; color:var(--text)}
+.minfo .sub{font-size:11px; color:var(--ice); font-family:ui-monospace,Menlo,Consolas,monospace}
+.minfo .txt{flex:1; min-height:0; overflow:auto; font-size:11.5px; line-height:1.75; color:var(--text-2);
+  white-space:pre-wrap}
+.minfo .txt b{color:var(--warn); font-weight:400}
+.minfo .txt i{color:var(--ice); font-style:normal}
+.minfo-foot{display:flex; gap:8px; justify-content:flex-end}
+
+/* ---------- 方案说明 ---------- */
+.notes{
+  border:1px solid #1E2532; border-radius:12px; background:#0B0F16; padding:14px 16px;
+  display:flex; flex-direction:column; gap:10px;
+}
+.notes h2{font-size:13px; color:var(--text); font-weight:600}
+.notes .grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+.notes .cell{border:1px solid #1E2634; border-radius:9px; background:#0F141D; padding:10px 11px}
+.notes .cell h3{font-size:11.5px; margin-bottom:6px; display:flex; align-items:center; gap:6px}
+.notes .cell p{font-size:11px; line-height:1.65; color:var(--text-2)}
+.notes .cell li{font-size:11px; line-height:1.65; color:var(--text-2); margin-left:14px}
+.ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>开始游戏页 · 半屏地图管理 + 游戏设定</h1>
+    <p>点上方按钮或直接点地图行切换状态</p>
+  </div>
+
+  <div class="tabs">
+    <span class="lab">预览状态</span>
+    <button class="tab on" data-go="home">① 首页 · 半屏地图管理</button>
+    <button class="tab" data-go="setup">② 点击地图 · 游戏设定</button>
+    <button class="tab" data-go="info">③ 地图信息</button>
+  </div>
+
+  <div class="stage-box">
+    <div class="stage" id="stage">
+
+      <!-- 顶栏 -->
+      <div class="topbar">
+        <div class="icon-btn">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </div>
+        <span class="app-name">Warcraft III</span>
+        <span class="app-sub">Winlator 启动器</span>
+        <span class="chip">环境就绪</span>
+      </div>
+
+      <div class="body">
+        <!-- ========== ① 首页 ========== -->
+        <div class="page on" id="p-home">
+          <div class="col-l">
+            <div class="hero">
+              <div class="game">
+                <div class="art">
+                  <svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg>
+                </div>
+                <div>
+                  <div class="t1">Warcraft III 冰封王座</div>
+                  <div class="t2">1.24e · 单人 · 地图直进</div>
+                </div>
+              </div>
+              <div class="launch">
+                <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>
+                <div class="l1">开始游戏</div>
+                <div class="l2">已选：ACG的竞技场v1.3 · 4v4 · 12 槽</div>
+              </div>
+              <div class="path">/storage/emulated/0/Android/data/.../Warcraft III</div>
+            </div>
+            <div class="quick">
+              <div class="qcard"><div class="k">画质预设</div><div class="v">性能</div></div>
+              <div class="qcard"><div class="k">操控方案</div><div class="v">RTS</div></div>
+            </div>
+          </div>
+
+          <!-- 右列：半屏地图管理 -->
+          <div class="col-r">
+            <div class="rhead">
+              <span class="h">地图</span>
+              <span class="cnt">339 · 25 战役</span>
+              <span class="tbtn">
+                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>搜索
+              </span>
+              <span class="tbtn pri">导入地图</span>
+              <span class="tbtn">刷新</span>
+            </div>
+
+            <div class="ftabs">
+              <span class="ftab on">全部 <b>339</b></span>
+              <span class="ftab">地图 <b>314</b></span>
+              <span class="ftab">战役 <b>25</b></span>
+              <span class="folder">
+                <svg viewBox="0 0 24 24"><path d="M3 7l2-2h5l2 2h9v12H3z"/></svg>
+                <span>Maps / Download</span>
+                <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </div>
+
+            <div class="maps">
+              <div class="mitem sel" data-map="1">
+                <div class="thumb"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/></svg></div>
+                <div class="mtxt">
+                  <div class="n">ACG的竞技场v1.3&lt;初版&gt;</div>
+                  <div class="m">Download · 4v4 · 12 槽 · 12.4 MB</div>
+                </div>
+                <span class="badge">已选</span>
+              </div>
+              <div class="mitem" data-map="1">
+                <div class="thumb"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6 3z"/></svg></div>
+                <div class="mtxt">
+                  <div class="n">守卫剑阁 v2.0 正式版</div>
+                  <div class="m">RPG · 1-5 人 · 6 槽 · 8.7 MB</div>
+                </div>
+                <span class="badge gold">RPG</span>
+              </div>
+              <div class="mitem" data-map="1">
+                <div class="thumb"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6 3z"/></svg></div>
+                <div class="mtxt">
+                  <div class="n">Booty Bay</div>
+                  <div class="m">Scenario · 2v2 · 4 槽 · 0.3 MB</div>
+                </div>
+                <span class="badge gray">对战</span>
+              </div>
+              <div class="mitem" data-map="1">
+                <div class="thumb"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6 3z"/></svg></div>
+                <div class="mtxt">
+                  <div class="n">真三国无双 v3.9D 稳定版</div>
+                  <div class="m">Download · 5v5 · 10 槽 · 6.1 MB</div>
+                </div>
+                <span class="badge gold">RPG</span>
+              </div>
+              <div class="mitem" data-map="1">
+                <div class="thumb camp"><svg viewBox="0 0 24 24"><path d="M4 19V6l4-3 4 3 4-3 4 3v13z"/></svg></div>
+                <div class="mtxt">
+                  <div class="n">冰封王座 · 血色使命</div>
+                  <div class="m">Campaign · 战役包 · 46.2 MB</div>
+                </div>
+                <span class="badge gray">需游戏内选</span>
+              </div>
+              <div class="mitem" data-map="1">
+                <div class="thumb"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6 3z"/></svg></div>
+                <div class="mtxt">
+                  <div class="n">DotA Allstars v6.83f</div>
+                  <div class="m">Download · 5v5 · 10 槽 · 7.9 MB</div>
+                </div>
+                <span class="badge gold">RPG</span>
+              </div>
+              <div class="mitem" data-map="1">
+                <div class="thumb"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6 3z"/></svg></div>
+                <div class="mtxt">
+                  <div class="n">footman_frenzy 5.2</div>
+                  <div class="m">FrozenThrone · 3v3 · 6 槽 · 3.3 MB</div>
+                </div>
+                <span class="badge gray">对战</span>
+              </div>
+            </div>
+
+            <div class="selcard">
+              <div class="thumb th"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6 3z"/></svg></div>
+              <div class="info">
+                <div class="n">ACG的竞技场v1.3&lt;初版&gt;</div>
+                <div class="m">4v4 · 12 槽 · 电脑 8 · 默认难度</div>
+              </div>
+              <div class="acts">
+                <span class="tbtn" data-go="setup">游戏设定</span>
+                <span class="tbtn danger">清空</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== ② 游戏设定 ========== -->
+        <div class="overlay" id="p-setup">
+          <div class="setup">
+            <div class="setup-top">
+              <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></div>
+              <span class="tt">游戏设定 · ACG的竞技场v1.3&lt;初版&gt;</span>
+              <span class="pp">Maps/Download/ACG的竞技场v1.3.w3x</span>
+              <span class="tbtn" data-go="info">地图信息</span>
+              <span class="tbtn" data-go="home">关闭</span>
+            </div>
+
+            <div class="setup-body">
+              <!-- 左：地图信息 -->
+              <div class="pane p-info">
+                <div class="pane-h">地图信息 <em>w3i v25 · JASS</em></div>
+                <div class="pinfo-body">
+                  <div class="big-thumb flat">
+                    <div class="logo">NREA</div>
+                    <span class="tag">war3mapPreview.tga</span>
+                  </div>
+                  <div class="kv">
+                    <div><span class="k">建议玩家</span><span class="v">4v4 / 9 月 2 日</span></div>
+                    <div><span class="k">地图大小</span><span class="v">庞大的 · 沉沦的废墟</span></div>
+                    <div><span class="k">作者</span><span class="v">ACG 竞技场制作组</span></div>
+                    <div><span class="k">槽位</span><span class="v">12 人 / 3 支队伍 · JASS</span></div>
+                  </div>
+                  <div class="desc">==网易官方对战平台/天梯特别版/非网易平台无法创建==
+后面加F1的地图均非官方制作，请支持正版地图！
+
+<b>这是第二次角色的聚集之地</b>
+<b>欢迎加入QQ群</b></div>
+                </div>
+              </div>
+
+              <!-- 中：玩家槽位 -->
+              <div class="pane p-slots">
+                <div class="pane-h">玩家与队伍 <em>12 槽 · 3 队</em></div>
+                <div class="slots-body">
+                  <div class="srow hd">
+                    <span>槽位</span><span>控制</span><span>种族</span><span>队伍</span>
+                    <span style="text-align:center">颜色</span><span>AI 难度</span>
+                  </div>
+
+                  <div class="force">幻想之乡 <em>4 人 · 固定</em></div>
+                  <div class="srow">
+                    <span class="nm"><i></i>谷雨</span>
+                    <span class="sel-box on">玩家</span>
+                    <span class="sel-box">随机</span>
+                    <span class="sel-box on">队伍 1</span>
+                    <span class="swatch" style="background:#E03030"></span>
+                    <span class="sel-box dis">—</span>
+                  </div>
+                  <div class="srow">
+                    <span class="nm"><i class="ai"></i>电脑</span>
+                    <span class="sel-box">电脑</span>
+                    <span class="sel-box">随机</span>
+                    <span class="sel-box on">队伍 1</span>
+                    <span class="swatch" style="background:#2C5CE6"></span>
+                    <span class="sel-box on">中等</span>
+                  </div>
+                  <div class="srow">
+                    <span class="nm"><i class="ai"></i>电脑</span>
+                    <span class="sel-box">电脑</span>
+                    <span class="sel-box">随机</span>
+                    <span class="sel-box on">队伍 1</span>
+                    <span class="swatch" style="background:#1FB8B8"></span>
+                    <span class="sel-box on">中等</span>
+                  </div>
+                  <div class="srow">
+                    <span class="nm"><i class="ai"></i>电脑</span>
+                    <span class="sel-box">电脑</span>
+                    <span class="sel-box">随机</span>
+                    <span class="sel-box on">队伍 1</span>
+                    <span class="swatch" style="background:#8E3FD0"></span>
+                    <span class="sel-box on">困难</span>
+                  </div>
+
+                  <div class="force">理想的乡 <em>4 人 · 固定</em></div>
+                  <div class="srow">
+                    <span class="nm"><i class="ai"></i>电脑</span>
+                    <span class="sel-box">电脑</span>
+                    <span class="sel-box">随机</span>
+                    <span class="sel-box on">队伍 2</span>
+                    <span class="swatch" style="background:#E8833A"></span>
+                    <span class="sel-box on">中等</span>
+                  </div>
+                  <div class="srow">
+                    <span class="nm"><i class="ai"></i>电脑</span>
+                    <span class="sel-box">电脑</span>
+                    <span class="sel-box">随机</span>
+                    <span class="sel-box on">队伍 2</span>
+                    <span class="swatch" style="background:#2E9E4F"></span>
+                    <span class="sel-box on">中等</span>
+                  </div>
+                  <div class="srow">
+                    <span class="nm"><i class="ai"></i>电脑</span>
+                    <span class="sel-box">电脑</span>
+                    <span class="sel-box">随机</span>
+                    <span class="sel-box on">队伍 2</span>
+                    <span class="swatch" style="background:#E06AA8"></span>
+                    <span class="sel-box on">简单</span>
+                  </div>
+                  <div class="srow">
+                    <span class="nm"><i class="ai"></i>电脑</span>
+                    <span class="sel-box">电脑</span>
+                    <span class="sel-box">随机</span>
+                    <span class="sel-box on">队伍 2</span>
+                    <span class="swatch" style="background:#9AA6BA"></span>
+                    <span class="sel-box on">中等</span>
+                  </div>
+
+                  <div class="force">裁判组 <em>2 人 · 可关闭</em></div>
+                  <div class="srow">
+                    <span class="nm"><i class="ai"></i>电脑</span>
+                    <span class="sel-box">电脑</span>
+                    <span class="sel-box">暗夜精灵</span>
+                    <span class="sel-box on">队伍 3</span>
+                    <span class="swatch" style="background:#E6C830"></span>
+                    <span class="sel-box on">中等</span>
+                  </div>
+                  <div class="srow">
+                    <span class="nm"><i class="ai"></i>电脑</span>
+                    <span class="sel-box">电脑</span>
+                    <span class="sel-box">暗夜精灵</span>
+                    <span class="sel-box on">队伍 3</span>
+                    <span class="swatch" style="background:#6FC3F0"></span>
+                    <span class="sel-box on">中等</span>
+                  </div>
+                  <div class="srow">
+                    <span class="nm"><i class="off"></i>未启用</span>
+                    <span class="sel-box">关闭</span>
+                    <span class="sel-box dis">—</span>
+                    <span class="sel-box dis">—</span>
+                    <span class="swatch" style="background:#2A3446"></span>
+                    <span class="sel-box dis">—</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 右：高级选项 -->
+              <div class="pane p-adv">
+                <div class="pane-h">高级选项</div>
+                <div class="adv-body">
+                  <div class="opt">锁定队伍<span class="ck on"></span></div>
+                  <div class="opt">共同队伍<span class="ck on"></span></div>
+                  <div class="opt">完全的共享单位控制<span class="ck"></span></div>
+                  <div class="opt">随机种族<span class="ck"></span></div>
+                  <div class="opt">随机英雄<span class="ck"></span></div>
+                  <div class="adv-sep"></div>
+                  <div class="opt-row"><span class="lab">观战者</span>
+                    <span class="sel-box">没有观战者</span></div>
+                  <div class="opt-row"><span class="lab">可见度</span>
+                    <span class="sel-box on">默认的</span></div>
+                  <div class="opt-row"><span class="lab">游戏速度</span>
+                    <span class="sel-box on">最快</span></div>
+                  <div class="adv-sep"></div>
+                  <div class="opt dis">AI 难度（全局）<span class="tagx">见下方说明</span><span class="ck"></span></div>
+                  <div class="adv-note">
+                    AI 难度是游戏大厅属性，不在 war3map.w3i 里，命令行也没有参数。
+                    启动器只能改写槽位/队伍/颜色/种族；难度进图后由地图脚本决定。
+                  </div>
+                </div>
+                <div class="adv-foot">
+                  <div class="btn-big pri" data-go="home">开始游戏</div>
+                  <div class="btn-big" data-go="home">取消</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== ③ 地图信息 ========== -->
+        <div class="modal" id="p-info">
+          <div class="minfo">
+            <div class="l">
+              <div class="big-thumb" style="flex:0 0 auto">
+                <div class="logo">NREA</div>
+                <span class="tag">war3mapPreview.tga</span>
+              </div>
+              <div class="kv">
+                <div><span class="k">建议玩家</span><span class="v">4v4 / 9 月 2 日</span></div>
+                <div><span class="k">地图大小</span><span class="v">庞大的 · 沉沦的废墟</span></div>
+                <div><span class="k">作者</span><span class="v">ACG 竞技场制作组</span></div>
+                <div><span class="k">文件</span><span class="v">12.4 MB · w3x</span></div>
+                <div><span class="k">路径</span><span class="v">Maps/Download/</span></div>
+              </div>
+            </div>
+            <div class="r">
+              <div>
+                <div class="ttl">ACG的竞技场v1.3&lt;初版&gt;</div>
+                <div class="sub">war3map.w3i · 简介原文</div>
+              </div>
+              <div class="txt"><b>==网易官方对战平台/天梯特别版/非网易平台无法创建==</b>
+后面加F1的地图均非官方制作，请支持正版地图！
+
+<b>这是第二次角色的聚集之地</b>
+<i>欢迎加入QQ群</i>
+
+地图类型：对抗 / 4v4
+槽位：12 人，3 支队伍（幻想之乡 / 理想的乡 / 裁判组）
+种族：随机（裁判组固定暗夜精灵）
+出生点：固定
+脚本：JASS
+地图版本：v25（冰封王座）</div>
+              <div class="minfo-foot">
+                <span class="tbtn" data-go="setup">返回游戏设定</span>
+                <span class="tbtn pri" data-go="home">关闭</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <h2>方案要点（对应上面三张图）</h2>
+    <div class="grid">
+      <div class="cell">
+        <h3 class="ok">① 半屏也能分类</h3>
+        <ul>
+          <li>右列只有约 456×341dp，放不下左树右表，改成<b>分类 Tab + 目录下拉</b>。</li>
+          <li>列表行压到 42dp：缩略图 + 名称 + 一行元信息（目录 · 人数 · 槽位 · 大小）。</li>
+          <li>底部固定"已选地图卡"，游戏设定 / 清空都从这里进。</li>
+          <li>战役行标注"需游戏内选"，不让用户以为能直进。</li>
+        </ul>
+      </div>
+      <div class="cell">
+        <h3 class="warn">② 设定面板做全屏覆盖</h3>
+        <ul>
+          <li>点击地图 → 覆盖整个横屏，三栏：地图信息 / 玩家槽位 / 高级选项。</li>
+          <li>槽位按队伍分组，最多 24 槽可滚动；行内改控制、种族、队伍、颜色、难度。</li>
+          <li>玩家自己的槽位固定"玩家"，AI 难度列对玩家置灰。</li>
+        </ul>
+      </div>
+      <div class="cell">
+        <h3 class="bad">③ 能力边界（重要）</h3>
+        <ul>
+          <li><span class="ok">可读</span>：名称/作者/简介/建议玩家/尺寸/槽位/队伍/缩略图，来自 war3map.w3i + war3mapPreview.tga。</li>
+          <li><span class="warn">可写</span>：控制者/种族/队伍/颜色 —— 需生成地图副本并重写 w3i 玩家段。</li>
+          <li><span class="bad">不可控</span>：AI 难度是游戏大厅属性，w3i 里没有，命令行也没有参数。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var stage=document.getElementById('stage');
+  var box=stage.parentElement;
+  function fit(){
+    var s=box.clientWidth/960;
+    stage.style.transform='scale('+s+')';
+  }
+  window.addEventListener('resize',fit); fit();
+
+  var pages={home:document.getElementById('p-home'),
+             setup:document.getElementById('p-setup'),
+             info:document.getElementById('p-info')};
+  var tabs=[].slice.call(document.querySelectorAll('.tab'));
+  function go(k){
+    pages.home.classList.toggle('on', k==='home');
+    pages.setup.classList.toggle('on', k==='setup'||k==='info');
+    pages.info.classList.toggle('on', k==='info');
+    tabs.forEach(function(t){ t.classList.toggle('on', t.dataset.go===k); });
+  }
+  var hash=(location.hash||'').replace('#','');
+  go(pages[hash] ? hash : 'home');
+  window.addEventListener('hashchange', function(){
+    var k=(location.hash||'').replace('#','');
+    if(pages[k]) go(k);
+  });
+  document.addEventListener('click', function(e){
+    var t=e.target.closest('[data-go]');
+    if(t){ go(t.dataset.go); return; }
+    var row=e.target.closest('.mitem');
+    if(row){ go('setup'); }
+  });
+})();
+</script>
+</body>
+</html>

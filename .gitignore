@@ -19,3 +19,17 @@ local.properties
 /app-release-*.apk
 /WinlatorCN-logcat.txt
 /grab-logcat.sh
+
+# 签名密钥与口令：绝不进仓库
+/keystore/
+*.jks
+*.keystore
+
+# 本地临时与调试产物（体积大，勿入库）
+/.tmp/
+*.hprof
+/.workbuddy/
+
+# 安装包
+*.apk
+*.aab

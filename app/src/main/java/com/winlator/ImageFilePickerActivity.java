@@ -13,6 +13,7 @@ import android.widget.CheckBox;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -20,6 +21,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.winlator.core.AppUtils;
 import com.winlator.core.FileUtils;
 import com.winlator.core.LocaleHelper;
+import com.winlator.core.StoragePermissions;
 import com.winlator.core.StringUtils;
 
 import java.io.File;
@@ -43,12 +45,17 @@ public class ImageFilePickerActivity extends AppCompatActivity {
     private TextView currentPathTextView;
     private TextView selectionInfoTextView;
     private TextView emptyTextView;
+    private View permissionPanel;
     private FileAdapter adapter;
 
     private File currentDir;
     private boolean allowMultiple;
     private String[] fileExtensions;
     private int mode;
+    /** 是否已经自动弹过一次授权框，避免每次 onResume 都打扰用户。 */
+    private boolean autoRequested;
+    /** 已申请过且被拒：此后系统不再弹框，按钮只能引导去设置页。 */
+    private boolean deniedOnce;
     private final ArrayList<File> selectedFiles = new ArrayList<>();
     private final HashSet<String> selectedPaths = new HashSet<>();
     private final ArrayList<FileItem> items = new ArrayList<>();
@@ -76,10 +83,13 @@ public class ImageFilePickerActivity extends AppCompatActivity {
         currentPathTextView = findViewById(R.id.TVCurrentPath);
         selectionInfoTextView = findViewById(R.id.TVSelectionInfo);
         emptyTextView = findViewById(R.id.TVEmptyText);
+        permissionPanel = findViewById(R.id.PermissionPanel);
         recyclerView = findViewById(R.id.RecyclerView);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         adapter = new FileAdapter();
         recyclerView.setAdapter(adapter);
+
+        findViewById(R.id.BTGrantPermission).setOnClickListener((v) -> onGrantClicked());
 
         findViewById(R.id.BTUp).setOnClickListener((v) -> {
             File parent = currentDir.getParentFile();
@@ -100,7 +110,68 @@ public class ImageFilePickerActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        refreshContent();
+        // 从系统设置页授权回来时必须重新判定，否则仍停在「无权限」面板上。
+        if (StoragePermissions.hasStorageAccess(this)) {
+            if (currentDir == null || !currentDir.canRead()) currentDir = getBestStartDir();
+            refreshContent();
+            return;
+        }
+
+        showPermissionPanel();
+        // 只在首次进入时自动弹框：每次 onResume 都申请会在用户拒绝后反复打扰，
+        // 之后交给面板上的按钮，用户主动点才会再申请或跳设置页。
+        if (!autoRequested) {
+            autoRequested = true;
+            StoragePermissions.request(this);
+        }
+    }
+
+    /** 授权按钮：还能弹框就直接申请，已被永久拒绝则跳系统设置页。 */
+    private void onGrantClicked() {
+        if (StoragePermissions.hasStorageAccess(this)) {
+            currentDir = getBestStartDir();
+            refreshContent();
+            return;
+        }
+        // shouldShowRequestPermissionRationale 在 MIUI 等国产 ROM 上不可靠
+        // （永久拒绝后仍可能返回 true），所以只依据本进程内「已申请过且仍被拒」判定。
+        if (deniedOnce) {
+            StoragePermissions.openAppSettings(this);
+            return;
+        }
+        StoragePermissions.request(this);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != StoragePermissions.REQUEST_CODE) return;
+
+        if (StoragePermissions.isGranted(grantResults)) {
+            currentDir = getBestStartDir();
+            refreshContent();
+        }
+        else {
+            // 记下「申请过且被拒」：下一次点击只能引导去系统设置页手动打开。
+            deniedOnce = true;
+            showPermissionPanel();
+            AppUtils.showToast(this, R.string.storage_permission_denied_toast);
+        }
+    }
+
+    /** 无权限时把列表整个换成说明面板，避免「空目录」被误解成手机里没有文件。 */
+    private void showPermissionPanel() {
+        items.clear();
+        adapter.notifyDataSetChanged();
+        recyclerView.setVisibility(View.GONE);
+        emptyTextView.setVisibility(View.GONE);
+        permissionPanel.setVisibility(View.VISIBLE);
+        currentPathTextView.setText("");
+        selectionInfoTextView.setVisibility(View.GONE);
+        // 系统已不再弹框时，按钮改为「打开设置」，避免点了没反应。
+        ((TextView)findViewById(R.id.BTGrantPermission)).setText(
+            deniedOnce ? R.string.storage_permission_settings : R.string.grant_permission);
     }
 
     private File getBestStartDir() {
@@ -144,6 +215,7 @@ public class ImageFilePickerActivity extends AppCompatActivity {
 
         emptyTextView.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
         recyclerView.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
+        permissionPanel.setVisibility(View.GONE);
         adapter.notifyDataSetChanged();
         updateSelectionInfo();
     }

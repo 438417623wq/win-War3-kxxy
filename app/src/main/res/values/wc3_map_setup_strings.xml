@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wc3_map_launch_draft_subtitle">已选：%1$s\n有对局方案 · 启动时写入地图副本</string>
+    <string name="wc3_map_launch_draft_title">选择启动方式</string>
+    <string name="wc3_map_launch_draft_message">已为「%1$s」保存对局方案。\n\n当前地图直进不会自动应用 AI 难度、队伍、种族、颜色、让分或高级选项。\n\n原图直进：沿用地图默认规则。\n进入游戏菜单：在游戏内选择同一张地图并确认对局设置。\n\n原地图文件不会被修改。</string>
+    <string name="wc3_map_launch_original">原图直进</string>
+    <string name="wc3_map_launch_menu">进入游戏菜单配置</string>
+    <string name="wc3_map_launch_missing">地图文件已不存在，请重新选择地图。</string>
+
+    <string name="wc3_map_setup_patching">正在生成方案地图…</string>
+    <string name="wc3_map_setup_patch_failed_title">无法应用对局方案</string>
+    <string name="wc3_map_setup_patch_failed_message">未能为「%1$s」生成方案地图：\n%2$s\n\n可以改用原图直接进入。原地图文件没有被修改。</string>
+    <string name="wc3_map_setup_patch_applied">已生成方案地图：队伍、种族、玩家类型已写入地图副本</string>
+</resources>

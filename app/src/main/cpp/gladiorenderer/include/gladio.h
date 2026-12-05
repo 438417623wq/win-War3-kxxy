@@ -17,7 +17,10 @@
    直接交给 GPU，跳过 bc_decoder 的同步 CPU 解压（它会阻塞渲染线程）以及 4~8 倍的上传
    带宽、显存占用与稳态采样带宽。置 0 可整体回退到"解压成 BGRA 再上传"的旧路径。 */
 #define S3TC_PASSTHROUGH 1
-#define X11_SERVER_PATH "/data/data/com.winlator/files/rootfs/tmp/.X11-unix/X0"
+#ifndef WINLATOR_PKG
+#define WINLATOR_PKG "com.winlator"
+#endif
+#define X11_SERVER_PATH "/data/data/" WINLATOR_PKG "/files/rootfs/tmp/.X11-unix/X0"
 
 #define GL_STRING_VERSION "3.3"
 #define GL_STRING_RENDERER "Gladio"

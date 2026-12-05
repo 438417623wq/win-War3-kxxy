@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>War3 启动器 · 抽屉栏改版预览</title>
+<style>
+:root{
+  --bg:#0D1017; --panel:#141A24; --inset:#10151E;
+  --line:#2A3446; --line-2:#38445A;
+  --text:#E8ECF4; --text-2:#9AA6BA; --text-3:#66728A;
+  --ice:#8FD0FF; --ice-2:#B8D9F2; --warn:#E0A030; --ok:#3FBF7F;
+  --brand:#1D5A8C; --brand-2:#174A75; --brand-line:#2F6694;
+  --sel:#14283A; --sel-line:#2F6694;
+  --btn:#1B2230;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:#07090D; color:var(--text);
+  font-family:"HarmonyOS Sans SC","MiSans","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  display:flex; flex-direction:column; align-items:center;
+  padding:20px 16px 28px; gap:14px;
+}
+.wrap{width:100%; max-width:1120px; display:flex; flex-direction:column; gap:12px}
+
+.head{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+.head h1{font-size:15px; font-weight:600; letter-spacing:.2px}
+.head p{font-size:12px; color:var(--text-3)}
+
+/* 页面切换器（仅预览用，真机没有） */
+.tabs{display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+.tabs .lab{font-size:11px; color:var(--text-3); margin-right:2px}
+.tab{
+  height:28px; padding:0 11px; border-radius:7px; cursor:pointer;
+  background:var(--btn); border:1px solid var(--line);
+  color:var(--text-2); font-size:12px; font-family:inherit;
+  display:inline-flex; align-items:center; gap:6px;
+}
+.tab:hover{color:var(--text); border-color:var(--line-2)}
+.tab.on{background:var(--sel); border-color:var(--sel-line); color:var(--ice)}
+.tab .dot{width:5px; height:5px; border-radius:50%; background:var(--warn)}
+
+/* 设备舞台：960x432 dp 等比缩放 */
+.stage-box{
+  width:100%; aspect-ratio:960/432; position:relative;
+  border-radius:14px; overflow:hidden;
+  border:1px solid #1E2532; background:var(--bg);
+  box-shadow:0 18px 50px rgba(0,0,0,.55);
+}
+.stage{
+  position:absolute; top:0; left:0; width:960px; height:432px;
+  transform-origin:0 0; background:var(--bg);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+
+/* ---------- 顶栏 ---------- */
+.topbar{
+  height:46px; flex:0 0 46px; background:var(--panel);
+  display:flex; align-items:center; padding:0 12px 0 10px; gap:10px;
+}
+.icon-btn{
+  width:34px; height:34px; border-radius:8px; background:var(--btn);
+  border:1px solid var(--line); display:grid; place-items:center;
+  cursor:pointer; flex:0 0 34px;
+}
+.icon-btn:hover{border-color:var(--line-2)}
+.icon-btn svg{width:18px; height:18px; stroke:var(--text-2); fill:none;
+  stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.app-name{font-size:14px; color:var(--text)}
+.app-sub{font-size:12px; color:var(--text-3); flex:1}
+.chip{
+  height:25px; padding:0 10px; border-radius:13px; background:#12291F;
+  border:1px solid #1F4A36; color:var(--ok); font-size:12px;
+  display:inline-flex; align-items:center;
+}
+
+/* ---------- 主体 ---------- */
+.body{flex:1; min-height:0; position:relative}
+.page{position:absolute; inset:0; display:none; padding:12px; gap:12px}
+.page.on{display:flex}
+
+/* 主界面（左启动 + 右地图），保持现有实现 */
+.col-l{flex:1; min-width:0; display:flex; flex-direction:column; gap:10px}
+.hero{
+  flex:1; min-height:0; border-radius:12px; border:1px solid #24384E;
+  background:linear-gradient(315deg,#16283B 0%,#121B2A 50%,#151C29 100%);
+  padding:16px; display:flex; flex-direction:column;
+}
+.game{display:flex; align-items:center; gap:12px}
+.art{
+  width:56px; height:56px; flex:0 0 56px; border-radius:12px;
+  background:var(--sel); border:1px solid #2B4C68; display:grid; place-items:center;
+}
+.art svg{width:32px; height:32px; stroke:var(--ice); fill:none;
+  stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.game .t1{font-size:17px; color:var(--text)}
+.game .t2{font-size:11px; color:var(--ice); margin-top:3px}
+.launch{
+  flex:1; min-height:0; margin-top:14px; border-radius:16px;
+  border:1px solid var(--brand-line);
+  background:linear-gradient(180deg,#1D5A8C 0%,#174A75 100%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  cursor:pointer; gap:6px;
+}
+.launch:hover{filter:brightness(1.08)}
+.launch svg{width:30px; height:30px; stroke:#fff; fill:none;
+  stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.launch .l1{font-size:19px; color:#fff}
+.launch .l2{font-size:12px; color:var(--ice-2); text-align:center; padding:0 16px}
+.path{
+  margin-top:10px; font-size:11px; color:var(--text-3);
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.quick{display:flex; gap:8px}
+.qcard{
+  flex:1; height:52px; border-radius:12px; background:var(--panel);
+  border:1px solid var(--line); padding:7px 10px; cursor:pointer;
+}
+.qcard:hover{border-color:var(--line-2)}
+.qcard .k{font-size:11px; color:var(--text-3)}
+.qcard .v{font-size:13px; color:var(--text); margin-top:2px}
+
+.col-r{
+  flex:1.08; min-width:0; border-radius:12px; background:var(--panel);
+  border:1px solid var(--line); display:flex; flex-direction:column; overflow:hidden;
+}
+.rhead{display:flex; align-items:center; gap:8px; padding:10px 10px 9px 12px}
+.rhead .h{font-size:13px; color:var(--text)}
+.rhead .cnt{flex:1; font-size:11px; color:var(--text-3);
+  font-family:ui-monospace,Menlo,Consolas,monospace}
+.tbtn{
+  height:26px; padding:0 9px; border-radius:6px; background:var(--btn);
+  border:1px solid var(--line-2); color:var(--text-2); font-size:12px;
+  display:inline-flex; align-items:center; cursor:pointer;
+}
+.tbtn:hover{color:var(--text)}
+.tbtn.pri{background:var(--brand); border-color:var(--brand-line); color:#fff}
+.note{
+  background:var(--inset); padding:6px 12px; font-size:11px; color:var(--text-3);
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+}
+.maps{flex:1; min-height:0; padding:6px; overflow:auto; display:flex; flex-direction:column; gap:2px}
+.mitem{display:flex; align-items:center; gap:10px; padding:8px; border-radius:8px; cursor:pointer}
+.mitem:hover{background:#18202C}
+.mitem.sel{background:var(--sel); border:1px solid var(--sel-line); padding:7px}
+.mico{
+  width:30px; height:30px; flex:0 0 30px; border-radius:7px; background:var(--btn);
+  border:1px solid var(--line); display:grid; place-items:center;
+}
+.mico svg{width:16px; height:16px; stroke:var(--text-2); fill:none;
+  stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.mitem .n{font-size:13px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mitem .m{font-size:11px; color:var(--text-3); margin-top:1px;
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mtxt{min-width:0; flex:1}
+.warn-note{
+  background:var(--inset); padding:7px 12px; font-size:11px; color:var(--warn); line-height:1.5;
+}
+
+/* ---------- 占位页（功能未实现） ---------- */
+.stub{
+  flex:1; min-width:0; border-radius:12px; background:var(--panel);
+  border:1px solid var(--line); display:flex; flex-direction:column; overflow:hidden;
+}
+.stub-head{
+  display:flex; align-items:center; gap:10px; padding:11px 12px;
+  border-bottom:1px solid #1E2634;
+}
+.stub-head .ic{
+  width:28px; height:28px; flex:0 0 28px; border-radius:7px; background:var(--sel);
+  border:1px solid #2B4C68; display:grid; place-items:center;
+}
+.stub-head .ic svg{width:15px; height:15px; stroke:var(--ice); fill:none;
+  stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.stub-head .tt{font-size:14px; color:var(--text)}
+.stub-head .tag{
+  margin-left:auto; height:22px; padding:0 9px; border-radius:11px;
+  background:#2A2113; border:1px solid #5A441A; color:var(--warn);
+  font-size:11px; display:inline-flex; align-items:center;
+}
+.stub-body{flex:1; min-height:0; padding:14px; display:flex; gap:12px}
+.ph{
+  flex:1; min-width:0; border-radius:10px; border:1px dashed #2F3B4E;
+  background:#111722; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:8px; padding:16px; text-align:center;
+}
+.ph .big{font-size:13px; color:var(--text-2)}
+.ph .small{font-size:11px; color:var(--text-3); line-height:1.6; max-width:300px}
+.ph svg{width:26px; height:26px; stroke:var(--text-3); fill:none;
+  stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; opacity:.75}
+.plan{flex:1; min-width:0; display:flex; flex-direction:column; gap:7px}
+.plan .pt{font-size:11px; color:var(--text-3)}
+.plan .row{
+  height:38px; border-radius:8px; background:#111722; border:1px solid #1E2634;
+  display:flex; align-items:center; gap:9px; padding:0 10px;
+}
+.plan .row .sq{width:16px; height:16px; border-radius:4px; background:#1B2230;
+  border:1px solid var(--line); flex:0 0 16px}
+.plan .row .tx{font-size:12px; color:var(--text-2)}
+.plan .row .st{margin-left:auto; font-size:10px; color:var(--text-3)}
+
+/* ---------- 抽屉 ---------- */
+.scrim{
+  position:absolute; inset:0; background:rgba(4,6,10,.62);
+  opacity:0; pointer-events:none; transition:opacity .18s ease;
+}
+.scrim.on{opacity:1; pointer-events:auto}
+.drawer{
+  position:absolute; top:0; bottom:0; left:0; width:248px;
+  background:var(--panel); border-right:1px solid #1E2634;
+  transform:translateX(-100%); transition:transform .2s ease;
+  display:flex; flex-direction:column; padding:14px; z-index:5;
+  overflow-y:auto; overflow-x:hidden;
+}
+.drawer.on{transform:translateX(0)}
+.dhead{display:flex; align-items:center; gap:8px}
+.dhead .nm{flex:1; font-size:14px; color:var(--text)}
+.dhead .icon-btn{width:30px; height:30px; flex:0 0 30px}
+.dhead .icon-btn svg{width:16px; height:16px}
+.dsub{font-size:12px; color:var(--text-3); margin-top:2px}
+.dsec{font-size:11px; color:var(--text-3); margin-top:14px}
+.nav{display:flex; flex-direction:column; gap:3px; margin-top:6px}
+.nav-item{
+  height:36px; border-radius:8px; border:1px solid transparent;
+  display:flex; align-items:center; gap:9px; padding:0 10px;
+  font-size:13px; color:var(--text-2); cursor:pointer; background:transparent;
+  font-family:inherit; text-align:left; width:100%; flex:0 0 36px;
+}
+.nav-item:hover{background:#1A2130; color:var(--text)}
+.nav-item.on{background:var(--sel); border-color:var(--sel-line); color:var(--ice)}
+.nav-item svg{width:16px; height:16px; flex:0 0 16px; stroke:currentColor; fill:none;
+  stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.nav-item .cnt{
+  margin-left:auto; font-size:10px; color:var(--text-3);
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+}
+.nav-item .pend{
+  margin-left:auto; font-size:10px; color:var(--warn);
+  border:1px solid #5A441A; background:#2A2113; border-radius:9px; padding:1px 6px;
+}
+.dsep{height:1px; background:#1E2634; margin:10px 0 8px}
+.nav-item.exit{color:var(--text-2)}
+.nav-item.exit svg{stroke:var(--text-3)}
+.dfoot{margin-top:auto; padding-top:10px; display:flex; flex-direction:column; gap:8px}
+.envbox{
+  border-radius:12px; background:var(--panel); border:1px solid var(--line); padding:9px 10px;
+  display:grid; grid-template-columns:1fr 1fr; gap:5px 10px;
+}
+.envrow{display:flex; align-items:center; font-size:11px; gap:6px; min-width:0}
+.envrow .k{color:var(--text-2); white-space:nowrap}
+.envrow .v{color:var(--text); font-family:ui-monospace,Menlo,Consolas,monospace;
+  margin-left:auto; white-space:nowrap}
+.envrow .v.g{color:var(--ok)}
+.dnote{font-size:11px; color:var(--text-3); line-height:1.5}
+
+/* 说明区 */
+.legend{
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px;
+}
+.lg{border-radius:10px; background:#10141C; border:1px solid #1E2634; padding:11px 12px}
+.lg h3{font-size:12px; color:var(--text); font-weight:600; margin-bottom:6px}
+.lg p{font-size:11px; color:var(--text-3); line-height:1.65}
+.lg code{color:var(--ice); font-family:ui-monospace,Menlo,Consolas,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>War3 启动器 · 抽屉栏改版预览</h1>
+    <p>主界面保持现状未改动；左侧抽屉改为 5 项。橙色标记 = 功能待你后续接入。</p>
+  </div>
+
+  <div class="tabs">
+    <span class="lab">预览页面</span>
+    <button class="tab on" data-go="home">开始游戏</button>
+    <button class="tab" data-go="maps">地图管理 <span class="dot"></span></button>
+    <button class="tab" data-go="ctrl">操控管理 <span class="dot"></span></button>
+    <button class="tab" data-go="mods">模组管理 <span class="dot"></span></button>
+    <button class="tab" id="openDrawer">展开抽屉</button>
+  </div>
+
+  <div class="stage-box">
+    <div class="stage" id="stage">
+
+      <!-- 顶栏 -->
+      <div class="topbar">
+        <div class="icon-btn" id="menuBtn" title="打开菜单">
+          <svg viewBox="0 0 24 24"><path d="M4,7 L20,7 M4,12 L20,12 M4,17 L14,17"/></svg>
+        </div>
+        <span class="app-name">War3开心版</span>
+        <span class="app-sub">WarCraft III</span>
+        <span class="chip">环境就绪</span>
+      </div>
+
+      <div class="body">
+
+        <!-- ===== 页面：开始游戏（现有主界面，未改动） ===== -->
+        <div class="page on" id="page-home">
+          <div class="col-l">
+            <div class="hero">
+              <div class="game">
+                <div class="art">
+                  <svg viewBox="0 0 24 24"><path d="M12,2 L14.6,7.4 L20.5,8.2 L16.2,12.3 L17.2,18.2 L12,15.4 L6.8,18.2 L7.8,12.3 L3.5,8.2 L9.4,7.4 Z M12,15.4 L12,22"/></svg>
+                </div>
+                <div>
+                  <div class="t1">魔兽争霸 III · 冰封王座</div>
+                  <div class="t2">1.27b · DXVK + D8VK · 虚拟按键</div>
+                </div>
+              </div>
+              <div class="launch">
+                <svg viewBox="0 0 24 24"><path d="M7,4.5 L19,12 L7,19.5 Z"/></svg>
+                <div class="l1">开始游戏</div>
+                <div class="l2">进入主菜单</div>
+              </div>
+              <div class="path">/data/user/0/com.winlator.War3/files/wc3/WarcraftIII</div>
+            </div>
+            <div class="quick">
+              <div class="qcard"><div class="k">画质预设</div><div class="v">性能</div></div>
+              <div class="qcard"><div class="k">虚拟按键</div><div class="v">RTS</div></div>
+            </div>
+          </div>
+
+          <div class="col-r">
+            <div class="rhead">
+              <span class="h">地图管理</span>
+              <span class="cnt">4 张</span>
+              <span class="tbtn">刷新</span>
+              <span class="tbtn pri">导入游戏</span>
+            </div>
+            <div class="note">W://WarcraftIII//Maps//</div>
+            <div class="maps">
+              <div class="mitem sel">
+                <div class="mico"><svg viewBox="0 0 24 24"><path d="M3,6 L9,3.5 L15,6.5 L21,4 L21,18 L15,20.5 L9,17.5 L3,20 Z M9,3.5 L9,17.5 M15,6.5 L15,20.5"/></svg></div>
+                <div class="mtxt"><div class="n">澄海3C 5.56</div><div class="m">.w3x · Chenghai · 3.2 MB</div></div>
+              </div>
+              <div class="mitem">
+                <div class="mico"><svg viewBox="0 0 24 24"><path d="M3,6 L9,3.5 L15,6.5 L21,4 L21,18 L15,20.5 L9,17.5 L3,20 Z M9,3.5 L9,17.5 M15,6.5 L15,20.5"/></svg></div>
+                <div class="mtxt"><div class="n">DotA v6.83</div><div class="m">.w3x · 7.9 MB</div></div>
+              </div>
+              <div class="mitem">
+                <div class="mico"><svg viewBox="0 0 24 24"><path d="M3,6 L9,3.5 L15,6.5 L21,4 L21,18 L15,20.5 L9,17.5 L3,20 Z M9,3.5 L9,17.5 M15,6.5 L15,20.5"/></svg></div>
+                <div class="mtxt"><div class="n">兽族战役</div><div class="m">.w3n · Campaign · 12.4 MB</div></div>
+              </div>
+              <div class="mitem">
+                <div class="mico"><svg viewBox="0 0 24 24"><path d="M3,6 L9,3.5 L15,6.5 L21,4 L21,18 L15,20.5 L9,17.5 L3,20 Z M9,3.5 L9,17.5 M15,6.5 L15,20.5"/></svg></div>
+                <div class="mtxt"><div class="n">old</div><div class="m">.w3m · 1.1 MB</div></div>
+              </div>
+            </div>
+            <div class="warn-note">直接进图需用 war3.exe -loadfile，且地图须在 Maps 目录内。点地图即以该地图启动，再点一次取消。</div>
+          </div>
+        </div>
+
+        <!-- ===== 页面：地图管理（占位，待实现） ===== -->
+        <div class="page" id="page-maps">
+          <div class="stub">
+            <div class="stub-head">
+              <div class="ic"><svg viewBox="0 0 24 24"><path d="M3,6 L9,3.5 L15,6.5 L21,4 L21,18 L15,20.5 L9,17.5 L3,20 Z M9,3.5 L9,17.5 M15,6.5 L15,20.5"/></svg></div>
+              <span class="tt">地图管理</span>
+              <span class="tag">功能待实现</span>
+            </div>
+            <div class="stub-body">
+              <div class="ph">
+                <svg viewBox="0 0 24 24"><path d="M3,6 L9,3.5 L15,6.5 L21,4 L21,18 L15,20.5 L9,17.5 L3,20 Z M9,3.5 L9,17.5 M15,6.5 L15,20.5"/></svg>
+                <div class="big">地图管理页 · 尚未接入</div>
+                <div class="small">此处预留给地图的导入、删除、重命名、分类与搜索。当前主界面右侧的地图列表仍可用，本页为独立入口。</div>
+              </div>
+              <div class="plan">
+                <div class="pt">规划中的区块（示意，可调整）</div>
+                <div class="row"><span class="sq"></span><span class="tx">地图列表 / 网格视图</span><span class="st">待定</span></div>
+                <div class="row"><span class="sq"></span><span class="tx">导入地图（zip / w3x / w3m）</span><span class="st">待定</span></div>
+                <div class="row"><span class="sq"></span><span class="tx">删除 · 重命名 · 移动分类</span><span class="st">待定</span></div>
+                <div class="row"><span class="sq"></span><span class="tx">按名称 / 类型 / 大小筛选</span><span class="st">待定</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== 页面：操控管理（占位，待实现） ===== -->
+        <div class="page" id="page-ctrl">
+          <div class="stub">
+            <div class="stub-head">
+              <div class="ic"><svg viewBox="0 0 24 24"><path d="M6,9 h12 a3,3 0 0 1 3,3 v3 a3,3 0 0 1 -3,3 h-12 a3,3 0 0 1 -3,-3 v-3 a3,3 0 0 1 3,-3 Z M9,12 v3 M7.5,13.5 h3 M15.5,12.5 h.01 M17.5,14.5 h.01"/></svg></div>
+              <span class="tt">操控管理</span>
+              <span class="tag">功能待实现</span>
+            </div>
+            <div class="stub-body">
+              <div class="ph">
+                <svg viewBox="0 0 24 24"><path d="M6,9 h12 a3,3 0 0 1 3,3 v3 a3,3 0 0 1 -3,3 h-12 a3,3 0 0 1 -3,-3 v-3 a3,3 0 0 1 3,-3 Z M9,12 v3 M7.5,13.5 h3 M15.5,12.5 h.01 M17.5,14.5 h.01"/></svg>
+                <div class="big">操控管理页 · 尚未接入</div>
+                <div class="small">此处预留给虚拟按键方案的选择、编辑与自定义。当前主界面「虚拟按键」卡片仍可切换方案，本页为独立入口。</div>
+              </div>
+              <div class="plan">
+                <div class="pt">规划中的区块（示意，可调整）</div>
+                <div class="row"><span class="sq"></span><span class="tx">虚拟按键方案列表</span><span class="st">待定</span></div>
+                <div class="row"><span class="sq"></span><span class="tx">方案编辑器 / 可视化摆位</span><span class="st">待定</span></div>
+                <div class="row"><span class="sq"></span><span class="tx">按键映射与灵敏度</span><span class="st">待定</span></div>
+                <div class="row"><span class="sq"></span><span class="tx">导入 / 导出方案</span><span class="st">待定</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== 页面：模组管理（占位，待实现） ===== -->
+        <div class="page" id="page-mods">
+          <div class="stub">
+            <div class="stub-head">
+              <div class="ic"><svg viewBox="0 0 24 24"><path d="M12,3 L20,7.5 L20,16.5 L12,21 L4,16.5 L4,7.5 Z M12,12 L20,7.5 M12,12 L4,7.5 M12,12 L12,21"/></svg></div>
+              <span class="tt">模组管理</span>
+              <span class="tag">功能待实现</span>
+            </div>
+            <div class="stub-body">
+              <div class="ph">
+                <svg viewBox="0 0 24 24"><path d="M12,3 L20,7.5 L20,16.5 L12,21 L4,16.5 L4,7.5 Z M12,12 L20,7.5 M12,12 L4,7.5 M12,12 L12,21"/></svg>
+                <div class="big">模组管理页 · 尚未接入</div>
+                <div class="small">此处预留给补丁、插件、字体与画质包等模组的安装、启用与排序。尚未确定模组形态，接入时再定目录结构。</div>
+              </div>
+              <div class="plan">
+                <div class="pt">规划中的区块（示意，可调整）</div>
+                <div class="row"><span class="sq"></span><span class="tx">已安装模组列表与启用开关</span><span class="st">待定</span></div>
+                <div class="row"><span class="sq"></span><span class="tx">安装模组（压缩包）</span><span class="st">待定</span></div>
+                <div class="row"><span class="sq"></span><span class="tx">加载顺序调整</span><span class="st">待定</span></div>
+                <div class="row"><span class="sq"></span><span class="tx">卸载 / 冲突检测</span><span class="st">待定</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="scrim" id="scrim"></div>
+
+        <!-- ===== 左侧抽屉：5 项 ===== -->
+        <aside class="drawer" id="drawer">
+          <div class="dhead">
+            <span class="nm">War3开心版</span>
+            <div class="icon-btn" id="closeBtn" title="关闭菜单">
+              <svg viewBox="0 0 24 24"><path d="M6,6 L18,18 M18,6 L6,18"/></svg>
+            </div>
+          </div>
+          <div class="dsub">Winlator-CN · 全部原生环境</div>
+
+          <div class="dsec">导航</div>
+          <div class="nav">
+            <button class="nav-item on" data-go="home">
+              <svg viewBox="0 0 24 24"><path d="M7,4.5 L19,12 L7,19.5 Z"/></svg>
+              开始游戏
+            </button>
+            <button class="nav-item" data-go="maps">
+              <svg viewBox="0 0 24 24"><path d="M3,6 L9,3.5 L15,6.5 L21,4 L21,18 L15,20.5 L9,17.5 L3,20 Z M9,3.5 L9,17.5 M15,6.5 L15,20.5"/></svg>
+              地图管理
+              <span class="pend">待实现</span>
+            </button>
+            <button class="nav-item" data-go="ctrl">
+              <svg viewBox="0 0 24 24"><path d="M6,9 h12 a3,3 0 0 1 3,3 v3 a3,3 0 0 1 -3,3 h-12 a3,3 0 0 1 -3,-3 v-3 a3,3 0 0 1 3,-3 Z M9,12 v3 M7.5,13.5 h3 M15.5,12.5 h.01 M17.5,14.5 h.01"/></svg>
+              操控管理
+              <span class="pend">待实现</span>
+            </button>
+            <button class="nav-item" data-go="mods">
+              <svg viewBox="0 0 24 24"><path d="M12,3 L20,7.5 L20,16.5 L12,21 L4,16.5 L4,7.5 Z M12,12 L20,7.5 M12,12 L4,7.5 M12,12 L12,21"/></svg>
+              模组管理
+              <span class="pend">待实现</span>
+            </button>
+          </div>
+
+          <div class="dsep"></div>
+          <div class="nav">
+            <button class="nav-item exit" id="exitBtn">
+              <svg viewBox="0 0 24 24"><path d="M14,4 L20,4 L20,20 L14,20 M10,8 L14,12 L10,16 M14,12 L4,12"/></svg>
+              进入 Winlator 原界面
+            </button>
+          </div>
+
+          <div class="dfoot">
+            <div class="envbox">
+              <div class="envrow"><span class="k">Wine</span><span class="v">10.10</span></div>
+              <div class="envrow"><span class="k">Gecko</span><span class="v g">2.47.4</span></div>
+              <div class="envrow"><span class="k">Mono</span><span class="v g">10.1.0</span></div>
+              <div class="envrow"><span class="k">容器</span><span class="v">WarcraftIII</span></div>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="lg">
+      <h3>抽屉栏 5 项</h3>
+      <p>开始游戏 · 地图管理 · 操控管理 · 模组管理 · 进入 Winlator 原界面。前 4 项切换本页，第 5 项跳出到 Winlator 原生界面（容器、快捷方式、输入控制等）。</p>
+    </div>
+    <div class="lg">
+      <h3>主界面未改动</h3>
+      <p>「开始游戏」页与当前真机一致：左侧启动入口 + 画质/虚拟按键卡片，右侧地图列表。地图与操控的现有入口都保留。</p>
+    </div>
+    <div class="lg">
+      <h3>待你接入的部分</h3>
+      <p>地图管理 / 操控管理 / 模组管理三页目前是占位骨架，右栏的「规划区块」仅为示意。等你确定实际功能后再替换。</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var stage = document.getElementById('stage');
+  var box = stage.parentElement;
+  function fit(){
+    var s = box.clientWidth / 960;
+    stage.style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  var drawer = document.getElementById('drawer');
+  var scrim  = document.getElementById('scrim');
+  function openDrawer(){ drawer.classList.add('on'); scrim.classList.add('on'); }
+  function closeDrawer(){ drawer.classList.remove('on'); scrim.classList.remove('on'); }
+
+  document.getElementById('menuBtn').addEventListener('click', openDrawer);
+  document.getElementById('openDrawer').addEventListener('click', openDrawer);
+  document.getElementById('closeBtn').addEventListener('click', closeDrawer);
+  scrim.addEventListener('click', closeDrawer);
+
+  function go(key){
+    document.querySelectorAll('.page').forEach(function(p){
+      p.classList.toggle('on', p.id === 'page-' + key);
+    });
+    document.querySelectorAll('.nav-item[data-go]').forEach(function(b){
+      b.classList.toggle('on', b.getAttribute('data-go') === key);
+    });
+    document.querySelectorAll('.tab[data-go]').forEach(function(b){
+      b.classList.toggle('on', b.getAttribute('data-go') === key);
+    });
+    closeDrawer();
+  }
+
+  document.querySelectorAll('[data-go]').forEach(function(el){
+    el.addEventListener('click', function(){ go(el.getAttribute('data-go')); });
+  });
+
+  document.getElementById('exitBtn').addEventListener('click', function(){
+    closeDrawer();
+    var b = document.getElementById('exitBtn');
+    var old = b.querySelector('.pend');
+    if (old) old.remove();
+    var s = document.createElement('span');
+    s.className = 'pend'; s.textContent = '跳出本页';
+    b.appendChild(s);
+    setTimeout(function(){ s.remove(); }, 1400);
+  });
+
+  // hash 导航：#home / #maps / #ctrl / #mods / #drawer（预览与截图用）
+  function fromHash(){
+    var h = (location.hash || '').replace('#','').trim();
+    if (h === 'drawer'){ go('home'); openDrawer(); return; }
+    if (h === 'home' || h === 'maps' || h === 'ctrl' || h === 'mods'){ go(h); return; }
+  }
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 地图管理页：左侧文件夹树的一项。缩进由代码按层级设置。 -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="34dp"
+    android:background="@drawable/wc3_tree_item_bg"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp">
+
+    <View
+        android:id="@+id/TreeIndent"
+        android:layout_width="0dp"
+        android:layout_height="1dp" />
+
+    <ImageView
+        android:id="@+id/TreeIcon"
+        android:layout_width="15dp"
+        android:layout_height="15dp"
+        android:contentDescription="@null"
+        android:src="@drawable/wc3_ic_folder"
+        app:tint="#66728A" />
+
+    <TextView
+        android:id="@+id/TreeName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:ellipsize="start"
+        android:maxLines="1"
+        android:textColor="#C4CCDA"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/TreeCount"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:textColor="#66728A"
+        android:textSize="10sp"
+        android:fontFamily="monospace" />
+</LinearLayout>

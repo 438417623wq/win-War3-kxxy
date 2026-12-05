@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>开始游戏 · 半屏地图管理 v3</title>
+<style>
+:root{
+  --panel:#141a24; --inset:#10151e; --line:#2a3446; --line2:#3a4860;
+  --text:#e8ecf4; --muted:#9aa6ba; --dim:#748299;
+  --ice:#8fd0ff; --sel:#14283a; --sel-line:#2f6694;
+  --gold:#e0b66e; --green:#63cba1; --warn:#e0a030; --red:#e06a5e;
+  --ctrl:#1b2432; --brand:#1d5a8c; --brand2:#2a78b8;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0a0e15;color:var(--text);
+  font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- 文档外壳 ---------- */
+.page{max-width:1080px;margin:0 auto;padding:26px 24px 40px}
+.doc-head .eyebrow{font-size:11px;letter-spacing:.22em;color:var(--dim);text-transform:uppercase}
+.doc-head h1{margin:8px 0 6px;font-size:26px;letter-spacing:.01em}
+.doc-head p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+.doc-head .chips{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.doc-chip{font-size:11px;color:var(--ice);background:#12202e;border:1px solid #23405a;
+  border-radius:999px;padding:4px 10px}
+
+.scene-bar{margin:20px 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.scene-bar .lbl{font-size:11px;color:var(--dim);margin-right:4px}
+.scene-btn{font-size:12px;padding:7px 12px;border-radius:8px;border:1px solid var(--line);
+  color:var(--muted);background:var(--inset)}
+.scene-btn[aria-pressed=true]{color:var(--ice);background:var(--sel);border-color:var(--sel-line)}
+.scene-bar .spacer{flex:1}
+.scene-bar .spec{font-size:11px;color:var(--dim)}
+
+/* ---------- 设备舞台 960x432 ---------- */
+.stage-wrap{overflow-x:auto;padding-bottom:6px}
+.device{width:960px;height:432px;flex:none;border-radius:14px;overflow:hidden;
+  background:#0d121a;border:1px solid #1d2533;position:relative}
+.app{width:100%;height:100%;display:flex;flex-direction:column;
+  background:radial-gradient(120% 90% at 15% 0%,#16202e 0%,#0d121a 60%)}
+.topbar{height:46px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;
+  border-bottom:1px solid #1b2331;background:#0f151e}
+.icon-btn{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;
+  color:var(--muted);border:1px solid var(--line);background:var(--inset)}
+.brand{font-weight:700;font-size:15px;letter-spacing:.02em}
+.brand span{font-weight:400;color:var(--dim);font-size:12px;margin-left:6px}
+.topbar .spacer{flex:1}
+.top-label{font-size:12px;color:var(--dim)}
+.status{font-size:11px;color:var(--green);background:#10261f;border:1px solid #1f4a3a;
+  border-radius:999px;padding:4px 10px;display:flex;align-items:center;gap:6px}
+.status::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--green)}
+
+.body{flex:1;min-height:0;display:flex;gap:10px;padding:10px}
+
+/* ---------- 左半屏 ---------- */
+.left{width:448px;flex:none;display:flex;flex-direction:column;gap:10px}
+.hero{flex:1;min-height:0;border-radius:12px;border:1px solid var(--line);
+  background:linear-gradient(160deg,#16202e,#121924);padding:14px;display:flex;flex-direction:column}
+.hero-top{display:flex;gap:12px;align-items:center}
+.shield{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;
+  background:#12202e;border:1px solid #23405a;color:var(--ice)}
+.shield .ico{width:26px;height:26px}
+.hero-title{font-size:19px;font-weight:700}
+.hero-sub{margin-top:4px;font-size:12px;color:var(--muted)}
+.hero-sub b{color:var(--ice);font-weight:500}
+.launch{margin-top:12px;flex:1;min-height:0;border-radius:12px;
+  background:linear-gradient(180deg,#2a6ea6,#1d5a8c);border:1px solid #3b84bd;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.launch .ico{width:30px;height:30px}
+.launch strong{font-size:24px;letter-spacing:.06em}
+.launch small{font-size:12px;color:#cfe6fa;text-align:center;line-height:1.5}
+.launch .path{margin-top:2px;font-size:10.5px;color:#a9cdea;font-family:ui-monospace,Menlo,Consolas,monospace}
+.tiles{display:flex;gap:10px}
+.tile{flex:1;height:52px;border-radius:10px;border:1px solid var(--line);background:var(--panel);
+  display:flex;align-items:center;gap:10px;padding:0 12px;text-align:left}
+.tile .ico{width:20px;height:20px;color:var(--muted)}
+.tile em{display:block;font-style:normal;font-size:10.5px;color:var(--dim)}
+.tile b{font-size:13px;font-weight:600}
+.tile .chev{margin-left:auto;color:var(--dim)}
+
+/* ---------- 右半屏：地图面板 ---------- */
+.right{flex:1;min-width:0;border-radius:12px;border:1px solid var(--line);
+  background:var(--panel);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.view{flex:1;min-height:0;display:flex;flex-direction:column}
+.view[hidden]{display:none}
+
+/* 面板头 */
+.phead{height:38px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;
+  border-bottom:1px solid var(--line)}
+.phead .ico{color:#90aac5;width:15px;height:15px}
+.phead h2{margin:0;font-size:13px;font-weight:600}
+.phead .count{font-size:11px;color:var(--dim)}
+.phead .spacer{flex:1}
+.ghost{font-size:11.5px;color:var(--muted);padding:5px 9px;border-radius:7px;
+  border:1px solid var(--line);display:flex;align-items:center;gap:5px}
+.ghost:hover{color:var(--ice);border-color:var(--sel-line)}
+.ghost .ico{width:13px;height:13px}
+
+/* 分类 chips */
+.cats{flex:none;display:flex;gap:6px;padding:8px 12px 4px;overflow-x:auto;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.cat{flex:none;height:28px;padding:0 11px;border-radius:8px;font-size:11.5px;
+  border:1px solid var(--line);color:var(--muted);background:var(--inset);
+  display:flex;align-items:center;gap:5px}
+.cat i{font-style:normal;font-size:10.5px;color:var(--dim)}
+.cat[aria-pressed=true]{color:var(--ice);background:var(--sel);border-color:var(--sel-line)}
+.cat[aria-pressed=true] i{color:#6fa8d6}
+
+/* 搜索行 */
+.sline{flex:none;display:flex;gap:8px;padding:6px 12px 8px}
+.search{flex:1;min-width:0;height:34px;border-radius:9px;border:1px solid var(--line);
+  background:var(--inset);display:flex;align-items:center;gap:7px;padding:0 10px;color:var(--dim)}
+.search input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font-size:12px}
+.search input::placeholder{color:var(--dim)}
+.sel{height:34px;border-radius:9px;border:1px solid var(--line);background:var(--ctrl);
+  color:var(--text);font-size:12px;padding:0 9px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.sel .ico{width:12px;height:12px;color:var(--dim)}
+.sel.placeholder{color:var(--muted)}
+
+/* 地图列表 */
+.list{flex:1;min-height:0;overflow-y:auto;padding:0 8px 4px}
+.list::-webkit-scrollbar{width:5px}
+.list::-webkit-scrollbar-thumb{background:#2b3648;border-radius:9px}
+.item{display:flex;align-items:center;gap:9px;height:56px;padding:0 6px;border-radius:10px;
+  border:1px solid transparent}
+.item + .item{margin-top:2px}
+.item:hover{background:#121824}
+.item[aria-selected=true]{background:var(--sel);border-color:var(--sel-line)}
+.item-open{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;height:100%}
+.thumb{width:44px;height:44px;border-radius:8px;overflow:hidden;flex:none;
+  border:1px solid #33435b;background:#1a2330}
+.thumb svg{width:100%;height:100%;display:block}
+.copy{min-width:0;flex:1}
+.copy .nm{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.copy .mt{margin-top:3px;font-size:11px;color:var(--muted);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.badge{flex:none;font-size:10px;padding:3px 7px;border-radius:6px;
+  color:var(--green);background:#10261f;border:1px solid #1f4a3a}
+.badge.neutral{color:var(--muted);background:#161d28;border-color:var(--line)}
+.star{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#44526a}
+.star[aria-pressed=true]{color:var(--gold)}
+.star .ico{width:15px;height:15px}
+.more{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--dim)}
+.more:hover{color:var(--text);background:#1a2231}
+.empty{padding:30px 16px;text-align:center;color:var(--muted);font-size:12px;line-height:1.8}
+.empty b{display:block;color:var(--text);font-size:13px;margin-bottom:4px}
+
+/* 面板底栏 */
+.pfoot{flex:none;height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;
+  border-top:1px solid var(--line);background:var(--inset);font-size:11px;color:var(--dim)}
+.pfoot .ico{width:13px;height:13px;color:var(--ice)}
+.pfoot .txt{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfoot .txt b{color:var(--text);font-weight:500}
+.link{color:var(--ice);font-size:11.5px;white-space:nowrap}
+.link:hover{text-decoration:underline}
+
+/* 地图摘要卡（配置态顶部） */
+.msum{flex:none;display:flex;align-items:center;gap:10px;padding:9px 12px;
+  border-bottom:1px solid var(--line);background:#121924}
+.msum .thumb{width:46px;height:46px;border-radius:9px}
+.msum .copy .nm{font-size:14px}
+.msum .tags{margin-top:4px;display:flex;gap:5px;flex-wrap:wrap}
+.tag{font-size:10px;padding:2px 6px;border-radius:5px;color:var(--muted);
+  background:#18202c;border:1px solid var(--line)}
+.tag.ai{color:var(--green);background:#10261f;border-color:#1f4a3a}
+.tag.fix{color:var(--gold);background:#231c10;border-color:#4a3b1c}
+
+/* Tabs */
+.tabs{flex:none;display:flex;height:38px;border-bottom:1px solid var(--line);background:var(--inset)}
+.tab{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;
+  font-size:12px;color:var(--dim);border-bottom:2px solid transparent}
+.tab .ico{width:14px;height:14px}
+.tab[aria-selected=true]{color:var(--ice);border-bottom-color:var(--ice);background:var(--sel)}
+.tab i{font-style:normal;font-size:10.5px;color:var(--dim)}
+.tab[aria-selected=true] i{color:#6fa8d6}
+
+/* 内容滚动区 */
+.pane{flex:1;min-height:0;overflow-y:auto;padding:10px 12px}
+.pane::-webkit-scrollbar{width:5px}
+.pane::-webkit-scrollbar-thumb{background:#2b3648;border-radius:9px}
+.pane[hidden]{display:none}
+
+/* 提示条 */
+.note{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:9px;
+  font-size:11px;line-height:1.6;margin-bottom:10px}
+.note .ico{width:14px;height:14px;margin-top:1px}
+.note.plan{color:#e6cf9e;background:#211b10;border:1px dashed #5a4a26}
+.note.plan .ico{color:var(--gold)}
+.note.dim{color:var(--muted);background:#121824;border:1px solid var(--line)}
+.note.dim .ico{color:var(--dim)}
+.note.compact{align-items:center;padding:6px 10px;margin-bottom:8px}
+.note.compact .ico{margin-top:0}
+.note.compact span{flex:1;min-width:0}
+.note.compact code{font-size:10.5px}
+
+/* 分组头 */
+.grp{display:flex;align-items:center;gap:8px;height:26px;margin:8px 0 4px;padding:0 2px}
+.grp:first-child{margin-top:0}
+.grp .t{font-size:11.5px;font-weight:600;color:var(--muted)}
+.grp .n{font-size:10.5px;color:var(--dim)}
+.grp .sp{flex:1}
+.grp .lock{font-size:10px;color:var(--gold);display:flex;align-items:center;gap:4px}
+.grp .lock .ico{width:11px;height:11px}
+.grp .ln{height:1px;flex:1;background:var(--line)}
+
+/* 玩家行：3 控件 + 更多 */
+.row{display:flex;align-items:center;gap:6px;height:40px;padding:0 4px;border-radius:9px}
+.row:hover{background:#121824}
+.row.off{opacity:.45}
+.dot{width:10px;height:10px;border-radius:3px;flex:none}
+.who{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+.who .n{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .s{font-size:10.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd{height:30px;border-radius:8px;border:1px solid var(--line);background:var(--ctrl);
+  font-size:11.5px;color:var(--text);padding:0 7px;display:flex;align-items:center;
+  justify-content:space-between;gap:5px;white-space:nowrap}
+.dd .ico{width:11px;height:11px;color:var(--dim)}
+.dd:hover{border-color:var(--sel-line)}
+.dd[disabled]{opacity:.4;cursor:not-allowed}
+.dd.w-ctl{width:104px}
+.dd.w-race{width:70px}
+.dd.w-team{width:62px}
+.dd.plan{border-style:dashed;border-color:#5a4a26;color:#e6cf9e}
+.dd.plan .ico{color:#8a7646}
+.dots{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--dim);flex:none}
+.dots:hover{color:var(--text);background:#1a2231}
+
+.toolbar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.toolbar .sp{flex:1}
+.toolbar .hint{font-size:11px;color:var(--dim)}
+
+/* 地图信息 */
+.info-top{display:flex;gap:12px}
+.bigthumb{width:118px;height:118px;border-radius:10px;overflow:hidden;flex:none;
+  border:1px solid #33435b;position:relative}
+.bigthumb svg{width:100%;height:100%;display:block}
+.bigthumb .zoom{position:absolute;right:5px;bottom:5px;width:22px;height:22px;border-radius:6px;
+  background:rgba(10,14,21,.78);display:grid;place-items:center;color:var(--ice)}
+.bigthumb .zoom .ico{width:12px;height:12px}
+.fields{flex:1;min-width:0;display:grid;grid-template-columns:62px 1fr;row-gap:5px;
+  column-gap:8px;align-content:start;font-size:11.5px}
+.fields dt{color:var(--dim)}
+.fields dd{margin:0;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fields dd.ok{color:var(--green)}
+.fields dd.gd{color:var(--gold)}
+.sec{margin:12px 0 6px;font-size:11px;color:var(--dim);letter-spacing:.08em}
+.desc{font-size:12px;line-height:1.75;color:var(--muted);white-space:pre-wrap}
+
+/* 高级选项 */
+.opt-head{display:flex;align-items:center;margin-bottom:8px}
+.opt-head .t{font-size:11px;color:var(--dim);letter-spacing:.08em}
+.opt-head .sp{flex:1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.opt{height:42px;border-radius:9px;border:1px solid var(--line);background:var(--inset);
+  display:flex;align-items:center;gap:8px;padding:0 10px}
+.opt.wide{grid-column:1/-1}
+.opt .lb{flex:1;min-width:0;font-size:12px}
+.opt .lb em{display:block;font-style:normal;font-size:10px;color:var(--dim);margin-top:2px}
+.opt.locked{opacity:.55}
+.opt.locked .lb em{color:var(--gold)}
+.sw{width:36px;height:20px;border-radius:999px;background:#263246;position:relative;flex:none;
+  transition:background .15s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+  background:#7f8ea6;transition:transform .15s,background .15s}
+.sw[aria-checked=true]{background:var(--brand)}
+.sw[aria-checked=true]::after{transform:translateX(16px);background:#fff}
+.selrow{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
+.selrow label{display:block;font-size:10.5px;color:var(--dim);margin-bottom:4px}
+.selrow .sel{width:100%;height:34px}
+
+/* Sheet */
+.shade{position:absolute;inset:0;background:rgba(8,11,17,.72);display:flex;
+  align-items:flex-end;justify-content:center;padding:10px}
+.shade[hidden]{display:none}
+.sheet{width:100%;max-height:92%;border-radius:12px;border:1px solid var(--line2);
+  background:var(--panel);display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:0 -8px 30px rgba(0,0,0,.5)}
+.sheet-h{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px;
+  border-bottom:1px solid var(--line)}
+.sheet-h h3{margin:0;font-size:13px;font-weight:600;flex:1}
+.sheet-b{flex:1;min-height:0;overflow-y:auto;padding:12px}
+.sheet-f{flex:none;display:flex;gap:8px;justify-content:flex-end;padding:9px 12px;
+  border-top:1px solid var(--line);background:var(--inset)}
+.pri{font-size:12px;padding:8px 16px;border-radius:8px;background:var(--brand);
+  border:1px solid var(--brand2);color:#fff}
+.sec-btn{font-size:12px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);
+  color:var(--muted);background:var(--ctrl)}
+.slbl{display:block;font-size:10.5px;color:var(--dim);margin:0 0 6px}
+.slbl + .slbl{margin-top:12px}
+.colors{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.cbtn{aspect-ratio:1;border-radius:8px;border:2px solid transparent;display:grid;
+  place-items:center;color:#fff;font-size:12px;font-weight:700}
+.cbtn[aria-pressed=true]{border-color:#fff}
+.cbtn[disabled]{opacity:.28;cursor:not-allowed}
+.tip{margin:10px 0 0;font-size:11px;color:var(--dim);line-height:1.6}
+.pick{display:flex;flex-direction:column;gap:6px}
+.pick button{height:38px;border-radius:9px;border:1px solid var(--line);background:var(--ctrl);
+  font-size:12px;display:flex;align-items:center;gap:8px;padding:0 12px;text-align:left}
+.pick button[aria-pressed=true]{border-color:var(--sel-line);background:var(--sel);color:var(--ice)}
+.pick button .ico{width:13px;height:13px;color:var(--dim)}
+
+/* 图例 */
+.legend{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+  font-size:11px;color:var(--dim)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend .k{width:14px;height:14px;border-radius:4px;border:1px solid var(--line)}
+.legend .k.solid{background:var(--ctrl);border-color:var(--line)}
+.legend .k.dash{border-style:dashed;border-color:#5a4a26;background:#211b10}
+
+.notes{margin-top:18px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.note-c{border-top:1px solid #1d2533;padding-top:10px}
+.note-c .num{font-size:10.5px;color:var(--dim);font-family:ui-monospace,Menlo,Consolas,monospace}
+.note-c h3{margin:6px 0 6px;font-size:13px}
+.note-c p{margin:0;font-size:11.5px;color:var(--muted);line-height:1.7}
+.foot{margin-top:18px;padding-top:12px;border-top:1px solid #1d2533;display:flex;
+  justify-content:space-between;gap:12px;font-size:11px;color:var(--dim);flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<svg style="display:none" aria-hidden="true">
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 8 3v7c0 5-8 10-8 10S4 17 4 12V5Z"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="m7 3 14 9-14 9z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3c0-5 12-5 12 0v3M16 4c5 0 5 6 0 6M18 13c3 0 3 3 3 6"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path d="m3 5 6-3 6 3 6-3v17l-6 3-6-3-6 3zM9 2v17M15 5v17"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M5 3v18M12 3v18M19 3v18M2 8h6M9 16h6M16 7h6"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M3 12h18"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="i-display" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+<symbol id="i-pad" viewBox="0 0 24 24"><path d="M8 6h8c4 0 7 12 4 12-2 0-4-3-4-3H8s-2 3-4 3C1 18 4 6 8 6zM7 9v5M4.5 11.5h5M16 10h.1M18 13h.1"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h7l2 3h9v11H3z"/></symbol>
+</svg>
+
+<main class="page">
+  <header class="doc-head">
+    <div class="eyebrow">Warcraft III · Launcher Design v3</div>
+    <h1>半屏地图管理：选图与配置</h1>
+    <p>抽屉里的独立「地图管理」页已移除，全部能力收进「开始游戏」右半屏。选图、玩家与队伍、地图信息、高级选项都在同一块面板内完成。</p>
+    <div class="chips">
+      <span class="doc-chip">可交互原型 · 点击地图行 / 页签 / ⋯</span>
+      <span class="doc-chip">舞台 960 × 432 dp · 右列 52%</span>
+      <span class="doc-chip">实线 = 可生效 · 虚线 = 仅记录</span>
+    </div>
+  </header>
+
+  <nav class="scene-bar" aria-label="预览场景">
+    <span class="lbl">场景</span>
+    <button class="scene-btn" data-scene="library" aria-pressed="true">01 选图</button>
+    <button class="scene-btn" data-scene="players" aria-pressed="false">02 玩家与队伍</button>
+    <button class="scene-btn" data-scene="info" aria-pressed="false">03 地图信息</button>
+    <button class="scene-btn" data-scene="advanced" aria-pressed="false">04 高级选项</button>
+    <span class="spacer"></span>
+    <span class="spec">横屏 960 × 432 · 右列 52%</span>
+  </nav>
+
+  <div class="stage-wrap">
+  <div class="device">
+    <div class="app">
+      <header class="topbar">
+        <button class="icon-btn" aria-label="导航菜单"><svg class="ico"><use href="#i-menu"/></svg></button>
+        <div class="brand">Warcraft III<span>Winlator 启动器</span></div>
+        <div class="topbar spacer"></div>
+        <span class="top-label">开始游戏</span>
+        <span class="status">环境就绪</span>
+      </header>
+
+      <div class="body">
+        <!-- 左半屏：保持不动 -->
+        <section class="left" aria-label="游戏启动">
+          <div class="hero">
+            <div class="hero-top">
+              <div class="shield"><svg class="ico"><use href="#i-shield"/></svg></div>
+              <div>
+                <div class="hero-title">Warcraft III 冰封王座</div>
+                <div class="hero-sub"><b>1.24e</b> · 单人模式 · <b>地图直进</b></div>
+              </div>
+            </div>
+            <button class="launch" id="launch-btn">
+              <svg class="ico"><use href="#i-play"/></svg>
+              <strong>开始游戏</strong>
+              <small id="launch-summary"></small>
+              <span class="path">/storage/emulated/0/Warcraft III / Frozen Throne.exe</span>
+            </button>
+          </div>
+          <div class="tiles">
+            <button class="tile"><svg class="ico"><use href="#i-display"/></svg>
+              <span><em>画面预设</em><b>性能优先</b></span>
+              <svg class="ico chev"><use href="#i-right"/></svg></button>
+            <button class="tile"><svg class="ico"><use href="#i-pad"/></svg>
+              <span><em>操控方案</em><b>RTS 即时战略</b></span>
+              <svg class="ico chev"><use href="#i-right"/></svg></button>
+          </div>
+        </section>
+
+        <!-- 右半屏：地图面板 -->
+        <section class="right" id="panel" aria-label="地图选择与配置">
+
+          <!-- 视图 1：选图 -->
+          <div class="view" id="view-library">
+            <div class="phead">
+              <svg class="ico"><use href="#i-map"/></svg>
+              <h2>我的地图</h2><span class="count" id="count"></span>
+              <span class="spacer"></span>
+              <button class="ghost" id="btn-import"><svg class="ico"><use href="#i-import"/></svg>导入地图</button>
+              <button class="ghost" id="btn-cats"><svg class="ico"><use href="#i-grid"/></svg>分类</button>
+            </div>
+            <div class="cats" id="cats" role="group" aria-label="地图分类"></div>
+            <div class="sline">
+              <label class="search"><svg class="ico"><use href="#i-search"/></svg>
+                <input id="q" type="search" placeholder="搜索名称、作者或文件名" aria-label="搜索地图"></label>
+              <button class="sel" id="folder"><svg class="ico"><use href="#i-folder"/></svg>
+                <span id="folder-t">全部目录</span><svg class="ico"><use href="#i-chev"/></svg></button>
+            </div>
+            <div class="list" id="list" role="listbox" aria-label="地图列表"></div>
+            <div class="pfoot">
+              <svg class="ico"><use href="#i-info"/></svg>
+              <span class="txt">点地图进入配置 · <b>★</b> 收藏常玩</span>
+              <button class="link" id="resume">继续配置 →</button>
+            </div>
+          </div>
+
+          <!-- 视图 2：配置 -->
+          <div class="view" id="view-setup" hidden>
+            <div class="msum" id="msum"></div>
+            <div class="tabs" role="tablist">
+              <button class="tab" role="tab" data-tab="players" aria-selected="true">
+                <svg class="ico"><use href="#i-users"/></svg><span id="tab-players-n">玩家与队伍</span></button>
+              <button class="tab" role="tab" data-tab="info" aria-selected="false">
+                <svg class="ico"><use href="#i-map"/></svg>地图信息</button>
+              <button class="tab" role="tab" data-tab="advanced" aria-selected="false">
+                <svg class="ico"><use href="#i-sliders"/></svg>高级选项</button>
+            </div>
+            <div class="pane" id="pane-players" role="tabpanel"></div>
+            <div class="pane" id="pane-info" role="tabpanel" hidden></div>
+            <div class="pane" id="pane-advanced" role="tabpanel" hidden></div>
+            <div class="pfoot">
+              <svg class="ico"><use href="#i-check"/></svg>
+              <span class="txt" id="cfg-summary"></span>
+              <button class="link" id="reset">恢复地图默认</button>
+            </div>
+          </div>
+
+          <!-- Sheet -->
+          <div class="shade" id="shade" hidden>
+            <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t">
+              <header class="sheet-h"><h3 id="sheet-t"></h3>
+                <button class="icon-btn" id="sheet-x" aria-label="关闭"><svg class="ico"><use href="#i-close"/></svg></button></header>
+              <div class="sheet-b" id="sheet-b"></div>
+              <footer class="sheet-f" id="sheet-f"></footer>
+            </section>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <div class="legend">
+    <span><i class="k solid"></i>实线控件：写入地图后生效（队伍 / 控制者 / 种族 / 颜色，需 MPQ 写入）</span>
+    <span><i class="k dash"></i>虚线控件：仅保存为对局计划（AI 难度 / 让分）</span>
+  </div>
+
+  <div class="notes">
+    <div class="note-c"><span class="num">01 /</span>
+      <h3>抽屉少一项，首页多一块</h3>
+      <p>独立「地图管理」页与半屏功能重叠，移除后抽屉回到四项。<br>导入地图与分类整理收进半屏面板头，不再需要跳转。</p></div>
+    <div class="note-c"><span class="num">02 /</span>
+      <h3>一行一个决策</h3>
+      <p>把「控制者」与「AI 难度」合成一个下拉，玩家行从四列压到三列。<br>颜色与让分收进「⋯」弹层，主界面不再拥挤。</p></div>
+    <div class="note-c"><span class="num">03 /</span>
+      <h3>不生效的选项不伪装</h3>
+      <p>AI 难度是游戏大厅属性，<code>-loadfile</code> 直进地图不会应用。<br>用虚线 + 「计划」标注，避免以为设置已生效。</p></div>
+  </div>
+
+  <div class="foot">
+    <span>本页为独立交互原型，地图资料与缩略图均为示例数据。</span>
+    <span>点击上方场景按钮或地图行可切换状态</span>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ico = (n, cls='') => `<svg class="ico ${cls}"><use href="#i-${n}"/></svg>`;
+
+/* ---------- 示例数据 ---------- */
+const MAPS = [
+  {id:'acg', name:'ACG的竞技场 v1.8', cat:'对战', players:12, folder:'Download', bytes:'12.4 MB',
+   ai:true, fixed:true, fav:true, author:'地图作者（示例）', rec:'5v5 + 2 裁判',
+   size:'256 × 256', tile:'沉沦的废墟', desc:'以动漫角色为主题的双阵容竞技地图。此原型用「红队 / 蓝队」演示 12 个玩家位置，固定队伍与种族由地图决定。AI 支持情况仅为示例，正式接入后需验证地图脚本。'},
+  {id:'twist', name:'扭曲草地', cat:'对战', players:4, folder:'Melee', bytes:'0.35 MB',
+   ai:true, fixed:false, fav:true, author:'Blizzard', rec:'2v2 或 1v3',
+   size:'128 × 128', tile:'洛丹伦的夏天', desc:'标准对战地图，四人混战或组队均可。电脑 AI 使用游戏内置对战脚本。'},
+  {id:'echo', name:'回音岛', cat:'对战', players:2, folder:'Melee', bytes:'0.18 MB',
+   ai:true, fixed:false, fav:false, author:'Blizzard', rec:'1v1',
+   size:'96 × 96', tile:'洛丹伦的夏天', desc:'单挑专用小地图，节奏快，适合练习。'},
+  {id:'sg', name:'守卫剑阁·纵横天下', cat:'防守', players:5, folder:'RPG', bytes:'8.7 MB',
+   ai:false, fixed:true, fav:false, author:'社区作者', rec:'5 人合作',
+   size:'256 × 192', tile:'达拉然之夜', desc:'防守类 RPG，英雄与装备由地图脚本控制。电脑 AI 未确认，此原型关闭电脑相关选项。'},
+  {id:'sg2', name:'守卫剑阁', cat:'防守', players:5, folder:'RPG', bytes:'6.2 MB',
+   ai:false, fixed:true, fav:false, author:'社区作者', rec:'5 人合作',
+   size:'256 × 192', tile:'达拉然之夜', desc:'防守类 RPG 经典版本。'},
+  {id:'ch3c', name:'澄海3C', cat:'对抗', players:10, folder:'Download', bytes:'9.1 MB',
+   ai:true, fixed:false, fav:false, author:'社区作者', rec:'5v5',
+   size:'192 × 192', tile:'沉沦的废墟', desc:'对抗类地图，双方各五名英雄。电脑难度由地图脚本自行控制。'},
+  {id:'troll', name:'巨魔与精灵', cat:'对抗', players:6, folder:'Download', bytes:'4.3 MB',
+   ai:false, fixed:false, fav:false, author:'社区作者', rec:'1 精灵 vs 5 巨魔',
+   size:'128 × 128', tile:'阿克琉斯森林', desc:'非对称对抗，角色由地图脚本分配。'},
+  {id:'ninja', name:'疾风忍法帖', cat:'角色扮演', players:8, folder:'RPG', bytes:'15.6 MB',
+   ai:false, fixed:false, fav:false, author:'社区作者', rec:'8 人',
+   size:'256 × 256', tile:'达拉然之夜', desc:'忍者题材角色扮演地图。'}
+];
+const CATS = [['全部',8],['对战',4],['角色扮演',1],['防守',1],['对抗',2],['收藏',2]];
+const FOLDERS = ['全部目录','Melee','Download','RPG'];
+const COLORS = ['#e65050','#487bf2','#28cbb6','#a96ee0','#edc34d','#f08b42',
+                '#60b35e','#df87bd','#8e9aa8','#63badd','#387d63','#86624a'];
+const COLOR_NAMES = ['红色','蓝色','青色','紫色','黄色','橙色','绿色','粉色','灰色','浅蓝','深绿','棕色'];
+const RACES = ['地图默认','人族','兽族','不死族','暗夜精灵','随机'];
+const CTL = [['human','玩家'],['computer','电脑'],['closed','关闭']];
+const DIFF = [['easy','简单'],['normal','中等'],['hard','困难']];
+
+/* ---------- 状态 ---------- */
+let scene = 'library', activeCat = '全部', folder = '全部目录', query = '';
+let selectedId = null, activeTab = 'players';
+const favs = new Set(MAPS.filter(m => m.fav).map(m => m.id));
+const drafts = {};
+
+function draft(map){
+  if (drafts[map.id]) return drafts[map.id];
+  const slots = [];
+  const n = Math.min(map.players, 12);
+  for (let i = 0; i < n; i++) {
+    const isRef = map.id === 'acg' && i >= 10;
+    let controller = 'computer';
+    if (i === 0) controller = 'human';
+    if (isRef) controller = 'closed';
+    if (!map.ai && controller === 'computer') controller = 'closed';
+    slots.push({id:i, name: isRef ? '裁判 ' + (i - 9) : '位置 ' + (i + 1),
+      controller, difficulty:'normal', race:0,
+      team: map.fixed ? (i < n / 2 ? 1 : 2) : i + 1,
+      color: i, handicap: 100});
+  }
+  return drafts[map.id] = {slots, lockTeams: map.fixed, teamsTogether: map.fixed,
+    shared:false, randomRace:false, randomHero:false,
+    observers:'无观察者', visibility:'默认（战争迷雾）'};
+}
+const cur = () => MAPS.find(m => m.id === selectedId);
+
+/* ---------- 缩略图 ---------- */
+let uid = 0;
+function art(map){
+  const u = 'g' + (uid++);
+  if (map.id === 'acg') return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(map.name)} 封面"><defs><radialGradient id="${u}"><stop stop-color="#4874bb"/><stop offset=".6" stop-color="#332869"/><stop offset="1" stop-color="#11152f"/></radialGradient><linearGradient id="${u}b" x2="1" y2="1"><stop stop-color="#e2e4ff"/><stop offset="1" stop-color="#6588dd"/></linearGradient></defs><rect width="200" height="200" fill="url(#${u})"/><g fill="none"><path d="M-20 35 175 9 130 77 222 143 11 185 45 124Z" stroke="#787ccc" stroke-width=".7"/><circle cx="100" cy="99" r="63" stroke="#8c9fec" opacity=".35"/><path d="M100 12v176M12 100h176" stroke="#aab9ff" opacity=".14"/></g><path d="m34 134 59-89 18 29-34 49 54-1 15 24H56z" fill="url(#${u}b)" opacity=".94"/><path d="m111 75 22-32 48 78-29 1z" fill="#6c7fe9" opacity=".55"/><text x="100" y="171" fill="#e9ecff" font-family="Arial,sans-serif" font-weight="700" font-size="26" text-anchor="middle" letter-spacing="7">ACG</text></svg>`;
+  const night = map.tile.includes('夜');
+  const forest = map.tile.includes('森林');
+  const base = night ? ['#4a5a86','#1c2340'] : forest ? ['#7d9a6a','#2c4a34'] : ['#a09056','#405c3a'];
+  const water = night ? '#2b3f6b' : '#2b5c6b';
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(map.name)} 地形示意"><defs><radialGradient id="${u}"><stop stop-color="${base[0]}"/><stop offset="1" stop-color="${base[1]}"/></radialGradient></defs><rect width="200" height="200" fill="${water}"/><path d="M13 8 75 4 91 20 132 8 190 22 195 81 181 104 193 147 167 189 112 195 76 181 26 192 5 140 15 103 3 61Z" fill="url(#${u})" stroke="#567665" stroke-width="4"/><path d="M5 2C60 56 40 64 91 98S119 153 198 200" fill="none" stroke="${water}" stroke-width="15"/><path d="m32 32 133 134M34 163l131-127" fill="none" stroke="#b2a378" stroke-width="6" opacity=".55"/><g fill="#bac08e" stroke="#445743" stroke-width="2"><rect x="35" y="30" width="16" height="16" transform="rotate(12 43 38)"/><rect x="149" y="147" width="16" height="16" transform="rotate(12 157 155)"/></g><g fill="#d8b864" stroke="#5a502c"><circle cx="101" cy="44" r="4"/><circle cx="47" cy="111" r="4"/><circle cx="151" cy="93" r="4"/><circle cx="97" cy="156" r="4"/></g><g stroke="#f6e1bc" stroke-width="1.2"><rect x="35" y="31" width="9" height="9" fill="#e45c58"/><rect x="155" y="151" width="9" height="9" fill="#6196e0"/>${map.players > 2 ? '<rect x="151" y="32" width="9" height="9" fill="#35c9af"/><rect x="36" y="154" width="9" height="9" fill="#b27ddd"/>' : ''}</g><rect x="1" y="1" width="198" height="198" fill="none" stroke="#9eaf8b" opacity=".25"/></svg>`;
+}
+
+/* ---------- 渲染：选图 ---------- */
+function filtered(){
+  const t = query.trim().toLowerCase();
+  return MAPS.filter(m =>
+    (activeCat === '全部' || (activeCat === '收藏' ? favs.has(m.id) : m.cat === activeCat)) &&
+    (folder === '全部目录' || m.folder === folder) &&
+    (!t || [m.name, m.author, m.folder].some(v => v.toLowerCase().includes(t))));
+}
+function renderCats(){
+  $('cats').innerHTML = CATS.map(([n, c]) =>
+    `<button class="cat" data-cat="${esc(n)}" aria-pressed="${n === activeCat}">${esc(n)}<i>${c}</i></button>`).join('');
+}
+function renderList(){
+  const list = filtered();
+  $('count').textContent = list.length + ' 张';
+  $('list').innerHTML = list.length ? list.map(m => `
+    <div class="item" role="option" aria-selected="${m.id === selectedId}">
+      <button class="item-open" data-map="${m.id}" aria-label="选择 ${esc(m.name)}">
+        <div class="thumb">${art(m)}</div>
+        <div class="copy">
+          <div class="nm">${esc(m.name)}</div>
+          <div class="mt">${esc(m.cat)} · ${m.players} 人 · ${esc(m.folder)} · ${m.bytes}</div>
+        </div>
+        <span class="badge ${m.ai ? '' : 'neutral'}">${m.ai ? '支持 AI' : 'AI 未确认'}</span>
+      </button>
+      <button class="star" data-fav="${m.id}" aria-pressed="${favs.has(m.id)}" aria-label="收藏 ${esc(m.name)}">${ico('star')}</button>
+      <button class="more" data-more="${m.id}" aria-label="${esc(m.name)} 更多操作">${ico('more')}</button>
+    </div>`).join('')
+    : `<div class="empty"><b>没有符合条件的地图</b>换个分类或目录，也可以清空搜索词。<br><button class="link" id="clear">清空筛选</button></div>`;
+  $('resume').style.visibility = selectedId ? 'visible' : 'hidden';
+  updateLaunch();
+}
+function updateLaunch(){
+  const m = cur();
+  if (!m) { $('launch-summary').innerHTML = '尚未选择地图'; return; }
+  const d = draft(m);
+  const h = d.slots.filter(s => s.controller === 'human').length;
+  const c = d.slots.filter(s => s.controller === 'computer').length;
+  const o = d.slots.filter(s => s.controller === 'closed').length;
+  $('launch-summary').innerHTML = `已选：${esc(m.name)}<br>${h} 玩家 · ${c} 电脑 · ${o} 关闭`;
+}
+
+/* ---------- 渲染：配置 ---------- */
+function summary(){
+  const m = cur(), d = draft(m);
+  const h = d.slots.filter(s => s.controller === 'human').length;
+  const c = d.slots.filter(s => s.controller === 'computer').length;
+  const o = d.slots.filter(s => s.controller === 'closed').length;
+  const teams = new Set(d.slots.filter(s => s.controller !== 'closed').map(s => s.team)).size;
+  return `${h} 玩家 · ${c} 电脑 · ${o} 关闭 · ${teams} 支队伍`;
+}
+function renderSummary(){
+  const m = cur();
+  $('msum').innerHTML = `
+    <div class="thumb">${art(m)}</div>
+    <div class="copy">
+      <div class="nm">${esc(m.name)}</div>
+      <div class="tags">
+        <span class="tag">${esc(m.cat)}</span>
+        <span class="tag">${m.players} 个位置</span>
+        <span class="tag ${m.ai ? 'ai' : ''}">${m.ai ? '支持 AI' : 'AI 未确认'}</span>
+        ${m.fixed ? '<span class="tag fix">固定队伍</span>' : ''}
+      </div>
+    </div>
+    <button class="ghost" id="switch">${ico('back')}换地图</button>`;
+  $('tab-players-n').textContent = '玩家与队伍 ' + m.players;
+  $('cfg-summary').innerHTML = `<b>${summary()}</b> · 更改即时暂存`;
+}
+function ctlLabel(s){
+  if (s.controller === 'human') return '玩家';
+  if (s.controller === 'closed') return '关闭';
+  return '电脑 · ' + DIFF.find(x => x[0] === s.difficulty)[1];
+}
+function subLabel(s){
+  if (s.controller === 'human') return '本地玩家 · 受保护';
+  if (s.controller === 'closed') return '不参与对局';
+  return '地图预设电脑';
+}
+function renderPlayers(){
+  const m = cur(), d = draft(m);
+  const groups = new Map();
+  d.slots.forEach(s => {
+    const k = s.controller === 'closed' ? 'closed' : 't' + s.team;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(s);
+  });
+  let html = `<div class="note plan compact">${ico('info')}<span><b>AI 难度与让分仅保存为计划</b>，直进地图不会应用。</span>
+    <button class="link" id="why-plan">为什么</button></div>
+  <div class="toolbar"><span class="hint">${m.fixed ? '地图固定队伍，队伍与种族不可改' : '按队伍分组，可自由调整'}</span><span class="sp"></span>
+    <button class="ghost" id="batch" ${m.ai ? '' : 'disabled'}>${ico('users')}批量设电脑</button></div>`;
+  groups.forEach((slots, key) => {
+    if (key === 'closed') {
+      html += `<div class="grp"><span class="t">已关闭</span><span class="n">${slots.length} 个位置</span><span class="ln"></span></div>`;
+    } else {
+      html += `<div class="grp"><span class="t">队伍 ${key.slice(1)}</span><span class="n">${slots.length} 个位置</span><span class="ln"></span>
+        ${m.fixed ? `<span class="lock">${ico('lock')}地图固定</span>` : ''}</div>`;
+    }
+    slots.forEach(s => {
+      const off = s.controller === 'closed';
+      const raceLocked = m.fixed || d.randomRace || off;
+      const teamLocked = m.fixed || off;
+      html += `<div class="row ${off ? 'off' : ''}">
+        <span class="dot" style="background:${COLORS[s.color]}"></span>
+        <span class="who"><span class="n">${esc(s.name)}</span><span class="s">${esc(subLabel(s))}</span></span>
+        <button class="dd w-ctl ${s.controller === 'computer' ? 'plan' : ''}" data-ctl="${s.id}"
+          aria-label="${esc(s.name)} 控制者与难度">${esc(ctlLabel(s))}${ico('chev')}</button>
+        <button class="dd w-race" data-race="${s.id}" ${raceLocked ? 'disabled' : ''}
+          aria-label="${esc(s.name)} 种族">${RACES[s.race]}${ico('chev')}</button>
+        <button class="dd w-team" data-team="${s.id}" ${teamLocked ? 'disabled' : ''}
+          aria-label="${esc(s.name)} 队伍">队伍 ${s.team}${ico('chev')}</button>
+        <button class="dots" data-slot="${s.id}" aria-label="${esc(s.name)} 颜色与让分">${ico('more')}</button>
+      </div>`;
+    });
+  });
+  $('pane-players').innerHTML = html;
+}
+function renderInfo(){
+  const m = cur();
+  $('pane-info').innerHTML = `
+    <div class="info-top">
+      <div class="bigthumb">${art(m)}<span class="zoom">${ico('search')}</span></div>
+      <dl class="fields">
+        <dt>建议玩家</dt><dd>${esc(m.rec)}</dd>
+        <dt>地图尺寸</dt><dd>${esc(m.size)}</dd>
+        <dt>地形</dt><dd>${esc(m.tile)}</dd>
+        <dt>作者</dt><dd>${esc(m.author)}</dd>
+        <dt>电脑 AI</dt><dd class="${m.ai ? 'ok' : 'gd'}">${m.ai ? '支持' : '未确认'}</dd>
+        <dt>文件大小</dt><dd>${m.bytes}</dd>
+      </dl>
+    </div>
+    <div class="sec">地图介绍</div>
+    <div class="desc">${esc(m.desc)}</div>
+    <div class="note dim" style="margin-top:12px">${ico('info')}<span>示例封面：找不到 <code>war3mapPreview.tga</code> 时显示地形占位图。点缩略图可放大查看。</span></div>`;
+}
+function renderAdvanced(){
+  const m = cur(), d = draft(m);
+  const opt = (key, label, hint, locked) => `
+    <div class="opt ${key === 'shared' ? 'wide' : ''} ${locked ? 'locked' : ''}">
+      <span class="lb">${label}<em>${hint}</em></span>
+      <button class="sw" role="switch" aria-checked="${d[key]}" data-adv="${key}"
+        aria-label="${label}" ${locked ? 'disabled' : ''}></button></div>`;
+  $('pane-advanced').innerHTML = `
+    <div class="opt-head"><span class="t">对局规则</span><span class="sp"></span>
+      <button class="link" id="adv-reset">恢复默认</button></div>
+    <div class="grid">
+      ${opt('lockTeams','锁定队伍', m.fixed ? '地图固定' : '禁止调整队伍', m.fixed)}
+      ${opt('teamsTogether','队友相邻出生', m.fixed ? '地图固定' : '同队出生点相邻', m.fixed)}
+      ${opt('shared','共享单位控制','需在游戏内确认共享权限', false)}
+      ${opt('randomRace','随机种族', m.fixed ? '地图固定' : '开启后种族列锁定', m.fixed)}
+      ${opt('randomHero','随机英雄','地图脚本可能另有规则', false)}
+    </div>
+    <div class="selrow">
+      <div><label>观察者</label><button class="sel" data-pick="observers">${esc(d.observers)}${ico('chev')}</button></div>
+      <div><label>可见度</label><button class="sel" data-pick="visibility">${esc(d.visibility)}${ico('chev')}</button></div>
+    </div>
+    <div class="note dim" style="margin-top:10px">${ico('lock')}<span>${m.fixed ? '锁定项遵循地图规则；' : ''}地图脚本可能另有设置入口，实际以游戏内为准。</span></div>`;
+}
+function renderTab(){
+  document.querySelectorAll('.tab').forEach(t =>
+    t.setAttribute('aria-selected', String(t.dataset.tab === activeTab)));
+  $('pane-players').hidden = activeTab !== 'players';
+  $('pane-info').hidden = activeTab !== 'info';
+  $('pane-advanced').hidden = activeTab !== 'advanced';
+  if (activeTab === 'players') renderPlayers();
+  else if (activeTab === 'info') renderInfo();
+  else renderAdvanced();
+}
+function renderSetup(){ renderSummary(); renderTab(); updateLaunch(); }
+
+/* ---------- Sheet ---------- */
+function openSheet(title, body, footer){
+  $('sheet-t').textContent = title;
+  $('sheet-b').innerHTML = body;
+  $('sheet-f').innerHTML = footer || `<button class="pri" data-close>完成</button>`;
+  $('shade').hidden = false;
+}
+function closeSheet(){ $('shade').hidden = true; }
+
+function sheetCtl(id){
+  const m = cur(), d = draft(m), s = d.slots.find(x => x.id === id);
+  const items = [
+    ...CTL.map(([v, n]) => ({v, n, plan:false})),
+    ...(m.ai ? DIFF.map(([v, n]) => ({v:'computer:' + v, n:'电脑 · ' + n + '（计划）', plan:true})) : [])
+  ];
+  const curV = s.controller === 'computer' ? 'computer:' + s.difficulty : s.controller;
+  openSheet(s.name + ' · 控制者与难度', `
+    <div class="pick">${items.map(it =>
+      `<button data-setctl="${it.v}" aria-pressed="${it.v === curV}">${it.plan ? ico('info') : ico('check')}<span>${esc(it.n)}</span></button>`).join('')}</div>
+    <p class="tip">「电脑 · 难度」带计划标记：<code>-loadfile</code> 直进地图不会应用大厅难度，此处仅记录你的意图。${m.ai ? '' : '该地图未确认 AI 支持，已隐藏电脑选项。'}</p>`);
+}
+function sheetSlot(id){
+  const m = cur(), d = draft(m), s = d.slots.find(x => x.id === id);
+  const used = (c) => d.slots.some(o => o.id !== id && o.controller !== 'closed' && o.color === c);
+  openSheet(s.name + ' · 颜色与让分', `
+    <span class="slbl">玩家颜色${m.fixed ? ' · 由地图固定' : ''}</span>
+    <div class="colors">${COLORS.map((c, i) =>
+      `<button class="cbtn" style="background:${c}" data-color="${i}" aria-pressed="${s.color === i}"
+        ${m.fixed || used(i) ? 'disabled' : ''} aria-label="${COLOR_NAMES[i]}${used(i) ? '（已占用）' : ''}">${s.color === i ? '✓' : ''}</button>`).join('')}</div>
+    <span class="slbl" style="margin-top:14px">生命值让分（计划）</span>
+    <div class="pick">${[100,90,80,70,60,50].map(v =>
+      `<button data-hc="${v}" aria-pressed="${s.handicap === v}">${ico('info')}<span>${v}%</span></button>`).join('')}</div>
+    <p class="tip">让分影响单位生命值比例，不等同于电脑难度，同样属于大厅属性。已占用的颜色不可重复选择。</p>`);
+}
+function sheetBatch(){
+  openSheet('批量设置电脑', `
+    <span class="slbl">统一 AI 难度（计划）</span>
+    <div class="pick">${DIFF.map(([v, n]) =>
+      `<button data-batch="${v}">${ico('info')}<span>电脑 · ${n}</span></button>`).join('')}</div>
+    <p class="tip">应用到当前电脑与可用空位，保留本地玩家、已关闭位置与裁判位置。应用后仍可逐个调整。</p>`);
+}
+function sheetPick(key){
+  const d = draft(cur());
+  const opts = key === 'observers'
+    ? ['无观察者','允许观察者','裁判'] : ['默认（战争迷雾）','地图已探索','始终可见','隐藏地形'];
+  openSheet(key === 'observers' ? '观察者' : '可见度',
+    `<div class="pick">${opts.map(o =>
+      `<button data-pickv="${esc(o)}" aria-pressed="${d[key] === o}">${ico('check')}<span>${esc(o)}</span></button>`).join('')}</div>`);
+}
+function sheetMore(mapId){
+  const m = MAPS.find(x => x.id === mapId);
+  openSheet(m.name, `
+    <div class="pick">
+      <button data-act="open">${ico('right')}<span>进入玩家与队伍配置</span></button>
+      <button data-act="cat">${ico('grid')}<span>修改分类（当前：${esc(m.cat)}）</span></button>
+      <button data-act="fav">${ico('star')}<span>${favs.has(m.id) ? '取消收藏' : '加入收藏'}</span></button>
+      <button data-act="del">${ico('close')}<span>从地图库移除</span></button>
+    </div>
+    <p class="tip">移除只从启动器列表中隐藏，不删除原地图文件。</p>`);
+}
+function sheetCats(){
+  openSheet('地图分类', `
+    <span class="slbl">按分类筛选</span>
+    <div class="pick">${CATS.map(([n, c]) =>
+      `<button data-setcat="${esc(n)}" aria-pressed="${n === activeCat}">${ico('check')}<span>${esc(n)}（${c}）</span></button>`).join('')}</div>
+    <p class="tip">分类只用于整理，不移动或修改原地图文件。文件夹目录仍可独立筛选。</p>`);
+}
+function sheetFolder(){
+  openSheet('地图目录', `
+    <div class="pick">${FOLDERS.map(f =>
+      `<button data-setfolder="${esc(f)}" aria-pressed="${f === folder}">${ico('folder')}<span>${esc(f)}</span></button>`).join('')}</div>`);
+}
+function sheetReset(){
+  const m = cur();
+  openSheet('恢复地图默认', `
+    <p class="tip" style="margin:0">将重置 <b style="color:var(--text)">${esc(m.name)}</b> 的玩家、队伍、颜色、让分与高级选项。其他地图的配置保留。</p>`,
+    `<button class="sec-btn" data-close>取消</button><button class="pri" data-doreset>确认恢复</button>`);
+}
+
+/* ---------- 视图切换 ---------- */
+function showLibrary(){
+  scene = 'library';
+  $('view-library').hidden = false;
+  $('view-setup').hidden = true;
+  renderCats(); renderList(); syncScene();
+}
+function openMap(id, tab){
+  selectedId = id; scene = 'setup';
+  if (tab) activeTab = tab;
+  $('view-library').hidden = true;
+  $('view-setup').hidden = false;
+  renderSetup(); syncScene();
+}
+function syncScene(){
+  document.querySelectorAll('.scene-btn').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.scene === scene)));
+}
+function setScene(s){
+  closeSheet();
+  if (s === 'library') { showLibrary(); return; }
+  if (!selectedId) selectedId = 'acg';
+  activeTab = s;
+  openMap(selectedId, s);
+}
+
+/* ---------- 事件 ---------- */
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) { if (e.target === $('shade')) closeSheet(); return; }
+  const d = t.dataset;
+
+  if (d.scene) return setScene(d.scene);
+  if (d.close !== undefined) return closeSheet();
+  if (t.id === 'sheet-x') return closeSheet();
+  if (t.id === 'switch') return showLibrary();
+  if (t.id === 'resume') return openMap(selectedId, 'players');
+  if (t.id === 'clear') { activeCat = '全部'; folder = '全部目录'; query = ''; $('q').value = '';
+    $('folder-t').textContent = folder; return renderCats(), renderList(); }
+  if (t.id === 'btn-cats') return sheetCats();
+  if (t.id === 'folder') return sheetFolder();
+  if (t.id === 'btn-import') return openSheet('导入地图',
+    `<div class="pick"><button data-act="imp">${ico('import')}<span>选择 .w3x / .w3m 文件</span></button>
+     <button data-act="impzip">${ico('import')}<span>从 ZIP 压缩包批量导入</span></button></div>
+     <p class="tip">导入的地图会复制到游戏 <code>Maps/</code> 目录内，<code>-loadfile</code> 需要相对路径。</p>`);
+  if (t.id === 'batch') return sheetBatch();
+  if (t.id === 'why-plan') return openSheet('为什么难度只是计划',
+    `<p class="tip" style="margin:0 0 10px">AI 难度与让分属于<b style="color:var(--text)">游戏大厅属性</b>，存放在对局会话里，
+     不在地图文件内。</p>
+     <p class="tip" style="margin:0 0 10px">本启动器用 <code>-loadfile</code> 直接进图，<b style="color:var(--text)">跳过大厅界面</b>，
+     因此没有任何入口可以传入难度。地图内触发器也无法更改内置对战 AI 的难度。</p>
+     <p class="tip" style="margin:0">可生效的是<b style="color:var(--text)">队伍、控制者、种族、颜色</b>：这些写在
+     <code>war3map.w3i</code> 的玩家段里，生成地图副本后重写即可。</p>`);
+  if (t.id === 'reset') return sheetReset();
+  if (d.doreset !== undefined) {
+    const m = cur(); if (!m) return;
+    delete drafts[m.id];
+    closeSheet(); return renderSetup();
+  }
+  if (t.id === 'adv-reset') { const dd = draft(cur());
+    Object.assign(dd, {lockTeams:cur().fixed, teamsTogether:cur().fixed, shared:false,
+      randomRace:false, randomHero:false, observers:'无观察者', visibility:'默认（战争迷雾）'});
+    return renderTab(); }
+
+  if (d.tab) { activeTab = d.tab; return renderTab(); }
+  if (d.cat) { activeCat = d.cat; return renderCats(), renderList(); }
+  if (d.map) return openMap(d.map, 'players');
+  if (d.fav) { favs.has(d.fav) ? favs.delete(d.fav) : favs.add(d.fav); return renderList(); }
+  if (d.more) return sheetMore(d.more);
+  if (d.ctl) return sheetCtl(+d.ctl);
+  if (d.slot) return sheetSlot(+d.slot);
+  if (d.race) { sheetSlotId = +d.race; const s = draft(cur()).slots.find(x => x.id === +d.race);
+    return openSheet(s.name + ' · 种族',
+      `<div class="pick">${RACES.map((r, i) =>
+        `<button data-setrace="${i}" aria-pressed="${s.race === i}">${ico('check')}<span>${r}</span></button>`).join('')}</div>`); }
+  if (d.team) { sheetSlotId = +d.team; const s = draft(cur()).slots.find(x => x.id === +d.team);
+    const n = Math.min(cur().players, 12);
+    return openSheet(s.name + ' · 队伍',
+      `<div class="pick">${Array.from({length:n}, (_, i) => i + 1).map(v =>
+        `<button data-setteam="${v}" aria-pressed="${s.team === v}">${ico('check')}<span>队伍 ${v}</span></button>`).join('')}</div>`); }
+  if (d.adv) { const dd = draft(cur()); dd[d.adv] = !dd[d.adv];
+    if (d.adv === 'randomRace' && dd.randomRace) dd.slots.forEach(s => s.race = 5);
+    return renderTab(); }
+  if (d.pick) return sheetPick(d.pick);
+});
+
+/* sheet 内的选择：统一在 sheet-b 上处理 */
+let sheetSlotId = 0, sheetPickKey = 'observers';
+$('sheet-b').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset, m = cur(); if (!m) return;
+  const dd = draft(m);
+  const slot = () => dd.slots.find(x => x.id === sheetSlotId);
+
+  if (d.setctl) {
+    const s = slot(), [k, v] = d.setctl.split(':');
+    s.controller = k;
+    if (v) s.difficulty = v;
+    closeSheet(); return renderSetup();
+  }
+  if (d.setrace !== undefined) { slot().race = +d.setrace; closeSheet(); return renderSetup(); }
+  if (d.setteam !== undefined) { slot().team = +d.setteam; closeSheet(); return renderSetup(); }
+  if (d.color !== undefined) { slot().color = +d.color; closeSheet(); return renderSetup(); }
+  if (d.hc !== undefined) { slot().handicap = +d.hc; closeSheet(); return renderSetup(); }
+  if (d.batch) { dd.slots.forEach(s => { if (s.controller === 'computer') s.difficulty = d.batch; });
+    closeSheet(); return renderSetup(); }
+  if (d.pickv) { dd[sheetPickKey] = d.pickv; closeSheet(); return renderTab(); }
+  if (d.setcat) { activeCat = d.setcat; closeSheet(); return showLibrary(); }
+  if (d.setfolder) { folder = d.setfolder; $('folder-t').textContent = folder; closeSheet(); return renderList(); }
+  if (d.setmapcat) { m.cat = d.setmapcat; closeSheet(); return renderCats(), renderList(); }
+  if (d.act) {
+    if (d.act === 'open') { closeSheet(); return openMap(m.id, 'players'); }
+    if (d.act === 'fav') { favs.has(m.id) ? favs.delete(m.id) : favs.add(m.id); closeSheet(); return renderList(); }
+    if (d.act === 'cat') { closeSheet(); return openSheet('修改分类 · ' + m.name,
+      `<div class="pick">${CATS.filter(c => c[0] !== '全部' && c[0] !== '收藏').map(([n]) =>
+        `<button data-setmapcat="${esc(n)}" aria-pressed="${m.cat === n}">${ico('check')}<span>${esc(n)}</span></button>`).join('')}</div>`); }
+    if (d.act === 'del') { closeSheet(); return renderList(); }
+    closeSheet(); return;
+  }
+});
+
+/* 打开 sheet 前记录关联的 slot / pick key */
+const _sheetCtl = sheetCtl, _sheetSlot = sheetSlot, _sheetPick = sheetPick;
+sheetCtl = function(id){ sheetSlotId = id; _sheetCtl(id); };
+sheetSlot = function(id){ sheetSlotId = id; _sheetSlot(id); };
+sheetPick = function(key){ sheetPickKey = key; _sheetPick(key); };
+
+$('q').addEventListener('input', (e) => { query = e.target.value; renderList(); });
+$('launch-btn').addEventListener('click', () => {
+  const m = cur();
+  if (!m) return openSheet('尚未选择地图',
+    `<p class="tip" style="margin:0">请先在右侧选一张地图，或导入游戏目录。</p>`);
+  openSheet('开始游戏', `<p class="tip" style="margin:0">将以 <b style="color:var(--text)">Warcraft III.exe -loadfile</b> 启动<br>
+    地图：<b style="color:var(--text)">${esc(m.name)}</b><br>${summary()}</p>`);
+});
+
+/* ---------- 初始化 ---------- */
+const h = location.hash.replace('#', '');
+if (['library','players','info','advanced'].includes(h)) setScene(h);
+else showLibrary();
+</script>
+</body>
+</html>

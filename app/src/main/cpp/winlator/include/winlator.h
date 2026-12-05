@@ -11,7 +11,10 @@
 #define BITMASK_UNSET(bits, flag) bits &= ~flag
 #define GETEXP(x) (31 - __builtin_clz(x))
 
-#define APP_CACHE_DIR "/data/data/com.winlator/cache"
+#ifndef WINLATOR_PKG
+#define WINLATOR_PKG "com.winlator"
+#endif
+#define APP_CACHE_DIR "/data/data/" WINLATOR_PKG "/cache"
 #define LIBVULKAN_PATH "/system/lib64/libvulkan.so"
 
 #define CLOSEFD(x) \

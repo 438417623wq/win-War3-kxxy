@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- 与图标暗蓝背景一致，避免 adaptive icon 裁切后边缘露白 -->
+    <color name="ic_launcher_background">#080E18</color>
 </resources>

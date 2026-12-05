@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.winlator">
+<!-- package 属性已移除：AGP 8 中它与 namespace 冲突，真实包名由 applicationId 决定 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature
         android:glEsVersion="0x00020000"
         android:required="true" />
@@ -29,6 +30,8 @@
         android:allowAudioPlaybackCapture="true"
         android:label="@string/app_name">
 
+        <!-- MainActivity 保留全部原有功能，但不再占用桌面图标：
+             改为由启动器作为唯一桌面入口，原界面可从启动器内进入。 -->
         <activity android:name="com.winlator.MainActivity"
             android:theme="@style/AppThemeDark"
             android:exported="true"
@@ -36,7 +39,7 @@
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
 
@@ -66,6 +69,19 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="winlator" android:host="launch"/>
+            </intent-filter>
+        </activity>
+
+        <!-- 冰封王座启动器：独立入口，不改动原有 Activity 与外置启动协议 -->
+        <activity android:name="com.winlator.wc3.Wc3LauncherActivity"
+            android:exported="true"
+            android:label="@string/wc3_app_name"
+            android:theme="@style/AppThemeDark"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation"
+            android:screenOrientation="sensorLandscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
 

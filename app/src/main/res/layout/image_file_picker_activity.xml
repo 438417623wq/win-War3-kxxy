@@ -71,8 +71,40 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center"
+        android:paddingLeft="24dp"
+        android:paddingRight="24dp"
         android:text="@string/no_files_found"
         android:textColor="?attr/colorSecondaryText"
         android:textSize="16sp"
         android:visibility="gone" />
+
+    <!-- 无存储权限时显示：空白列表会被误认为「手机里没有文件」，这里明确说明并给出授权入口。 -->
+    <LinearLayout
+        android:id="@+id/PermissionPanel"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:paddingLeft="24dp"
+        android:paddingRight="24dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/TVPermissionText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/storage_permission_required"
+            android:textColor="?attr/colorPrimaryText"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/BTGrantPermission"
+            style="@style/ButtonNeutral"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginTop="14dp"
+            android:text="@string/grant_permission" />
+    </LinearLayout>
 </LinearLayout>

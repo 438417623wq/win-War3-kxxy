@@ -4,12 +4,12 @@ import android.content.Context;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.winlator.MainActivity;
 import com.winlator.R;
 import com.winlator.SettingsFragment;
 import com.winlator.container.Container;
 import com.winlator.container.ContainerManager;
 import com.winlator.core.AppUtils;
+import com.winlator.core.Callback;
 import com.winlator.core.DownloadProgressDialog;
 import com.winlator.core.FileUtils;
 import com.winlator.core.PreloaderDialog;
@@ -44,7 +44,19 @@ public abstract class RootFSInstaller {
         }
     }
 
-    public static void install(final MainActivity activity) {
+    /**
+     * 释放 rootfs 系统文件。
+     *
+     * <p>参数是 {@code AppCompatActivity} 而非 {@code MainActivity}：桌面入口
+     * {@code Wc3LauncherActivity} 也需要释放环境（重装后 rootfs 随数据目录一起消失），
+     * 早先写死 MainActivity 导致只有「进入 Winlator 原界面」才会释放，是启动器
+     * 一直显示「环境就绪」却无法启动游戏的原因。
+     * 内部依赖的 DownloadProgressDialog / TarCompressorUtils / WineAddons
+     * 都只要求 Activity 或 Context。
+     *
+     * @param onFinished 完成后在主线程回调，参数为是否成功。传 null 表示不关心结果。
+     */
+    public static void install(final AppCompatActivity activity, final Callback<Boolean> onFinished) {
         AppUtils.keepScreenOn(activity);
         RootFS rootFS = RootFS.find(activity);
         final File rootDir = rootFS.getRootDir();
@@ -69,17 +81,77 @@ public abstract class RootFSInstaller {
 
             if (success) {
                 rootFS.createRFSVersionFile(LATEST_VERSION);
+                // rootfs 解压完成后立刻释放 Wine Gecko / Mono 的 MSI。
+                // 必须放在这里：clearOptDir() 会清空 opt/（仅保留 installed-wine），
+                // 早于它释放会被删掉。失败不回滚 rootfs——Gecko/Mono 缺失只影响
+                // 网页服务与 .NET 程序，不该让整个系统文件安装失败。
+                if (!WineAddons.install(activity, (addonName, done, total) -> {
+                    if (total > 0) {
+                        final int progress = (int)(((float)done / total) * 100);
+                        activity.runOnUiThread(() -> dialog.setProgress(progress));
+                    }
+                })) {
+                    AppUtils.showToast(activity, R.string.unable_to_install_wine_addons);
+                }
                 resetContainerRFSVersions(activity);
             }
             else AppUtils.showToast(activity, R.string.unable_to_install_system_files);
 
             dialog.closeOnUiThread();
+            if (onFinished != null) {
+                final boolean result = success;
+                activity.runOnUiThread(() -> onFinished.call(result));
+            }
         });
     }
 
-    public static void installIfNeeded(final MainActivity activity) {
+    /** 不关心结果的便捷重载，行为与原版一致。 */
+    public static void install(final AppCompatActivity activity) {
+        install(activity, null);
+    }
+
+    /**
+     * 释放 rootfs 或补装 addon，按当前状态二选一。
+     *
+     * @param onFinished 完成后在主线程回调，参数为环境是否可用。传 null 表示不关心结果。
+     */
+    public static void installIfNeeded(final AppCompatActivity activity, final Callback<Boolean> onFinished) {
         RootFS rootFS = RootFS.find(activity);
-        if (!rootFS.isValid() || rootFS.getVersion() < LATEST_VERSION) install(activity);
+        if (!rootFS.isValid() || rootFS.getVersion() < LATEST_VERSION) {
+            install(activity, onFinished);
+        }
+        else {
+            // rootfs 已就绪，只可能缺 addon：不需要进度回调之外的额外处理。
+            installWineAddonsIfNeeded(activity);
+            if (onFinished != null) activity.runOnUiThread(() -> onFinished.call(true));
+        }
+    }
+
+    public static void installIfNeeded(final AppCompatActivity activity) {
+        installIfNeeded(activity, null);
+    }
+
+    /**
+     * 为已安装过 rootfs 的用户补装 Wine Gecko / Mono。
+     *
+     * <p>rootfs 版本没变时 {@link #install} 不会执行，但 addon 是新增内容，
+     * 老用户必须单独补装一次，否则开始菜单里那两项仍会联网下载。
+     */
+    public static void installWineAddonsIfNeeded(final AppCompatActivity activity) {
+        if (!WineAddons.needsInstall(activity)) return;
+
+        final DownloadProgressDialog dialog = new DownloadProgressDialog(activity);
+        dialog.show(R.string.installing_wine_addons);
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = WineAddons.install(activity, (addonName, done, total) -> {
+                if (total > 0) {
+                    final int progress = (int)(((float)done / total) * 100);
+                    activity.runOnUiThread(() -> dialog.setProgress(progress));
+                }
+            });
+            if (!success) AppUtils.showToast(activity, R.string.unable_to_install_wine_addons);
+            dialog.closeOnUiThread();
+        });
     }
 
     private static void clearOptDir(File optDir) {

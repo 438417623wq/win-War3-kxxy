@@ -1,15 +1,45 @@
 apply plugin: 'com.android.application'
 
 android {
+    // namespace 必须保持 com.winlator：cpp/winlator/src/jni_onload.c 用字符串
+    // "com/winlator/core/GPUHelper" 等注册 native 方法，改 namespace 会让 RegisterNatives 失败。
+    // 真正的安装包名由 applicationId 决定。
     namespace 'com.winlator'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.winlator'
+        // 包名 17 字符，在 PatchUtils 的 23 字符上限内(/data/data 短写法)，改包共存可用
+        applicationId 'com.winlator.War3'
         minSdkVersion 26
         targetSdkVersion 28
-        versionCode 33
-        versionName "11.2.cn.04"
+        versionCode 35
+        versionName "11.2.cn.06-war3"
+
+        // 宿主包名注入 native：X11/vortek socket 与 cache 路径据此拼接，不再硬编码 com.winlator。
+        // arguments 必须在 defaultConfig.externalNativeBuild.cmake 上(ExternalNativeCmakeOptions)，
+        // android.externalNativeBuild.cmake(CmakeOptions) 只有 path/buildStagingDirectory。
+        if (!project.hasProperty('skipNative')) {
+            externalNativeBuild {
+                cmake {
+                    arguments '-DAPP_PKG=' + applicationId
+                }
+            }
+        }
+    }
+
+    // 签名：keystore/war3-release.jks，密码从 gradle.properties 或环境变量读，
+    // 避免把口令写死在受版本管理的文件里。
+    signingConfigs {
+        release {
+            def ksPath = project.findProperty('WAR3_KEYSTORE') ?: 'keystore/war3-release.jks'
+            def ksFile = rootProject.file(ksPath)
+            if (ksFile.exists()) {
+                storeFile ksFile
+                storePassword (project.findProperty('WAR3_STORE_PASS') ?: System.getenv('WAR3_STORE_PASS'))
+                keyAlias (project.findProperty('WAR3_KEY_ALIAS') ?: 'war3')
+                keyPassword (project.findProperty('WAR3_KEY_PASS') ?: System.getenv('WAR3_KEY_PASS'))
+            }
+        }
     }
 
     buildTypes {
@@ -29,6 +59,11 @@ android {
             ndk {
                 abiFilters 'arm64-v8a'
             }
+
+            // 仅在 keystore 存在时挂签名，避免 CI 无密钥时直接失败
+            if (rootProject.file(project.findProperty('WAR3_KEYSTORE') ?: 'keystore/war3-release.jks').exists()) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
@@ -36,10 +71,17 @@ android {
         checkReleaseBuilds false
     }
 
+    // 纯 JVM 单测里 android.util.Log 等框架方法默认抛 "not mocked"。
+    // MapSetupPatcher 等类带日志调用，开启 returnDefaultValues 后它们返回 0/null 而不是抛异常。
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
     // 「仅编译 Java」的 CI 流程会先删掉 app/src/main/cpp，再传 -PskipNative 跳过下面这段
     // 原生构建配置。本地构建与「含 C 编译」的 CI 流程不传该属性，行为完全不变。
     if (!project.hasProperty('skipNative')) {
-        ndkVersion '24.0.8215888'
+        // 允许用 -PndkVersion= 覆盖：指定版本未安装在本地 SDK 时可改用已装版本
+        ndkVersion (project.findProperty('ndkVersion') ?: '24.0.8215888')
 
         externalNativeBuild {
             cmake {
