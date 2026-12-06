@@ -1,5 +1,45 @@
 apply plugin: 'com.android.application'
 
+def war3SigningProperties = new Properties()
+def war3SigningFile = rootProject.file('keystore/signing.properties')
+if (war3SigningFile.isFile()) {
+    war3SigningFile.withInputStream { war3SigningProperties.load(it) }
+}
+def war3SigningValue = { String name, String fallback = null ->
+    project.findProperty(name) ?: System.getenv(name) ?: war3SigningProperties.getProperty(name) ?: fallback
+}
+def war3KeyStore = rootProject.file(war3SigningValue('WAR3_KEYSTORE', 'keystore/war3-release.jks'))
+def war3StorePassword = war3SigningValue('WAR3_STORE_PASS')
+def war3KeyAlias = war3SigningValue('WAR3_KEY_ALIAS', 'war3')
+def war3KeyPassword = war3SigningValue('WAR3_KEY_PASS')
+
+def verifyWar3Signing = tasks.register('verifyWar3Signing') {
+    group = 'verification'
+    description = 'Checks the shared War3 signing identity before packaging an APK.'
+    doLast {
+        if (project.properties.keySet().any { it.startsWith('android.injected.signing.') }) {
+            throw new GradleException('Use WAR3 signing settings; injected signing overrides are disabled.')
+        }
+        if (!war3KeyStore.isFile() || !war3StorePassword || !war3KeyPassword) {
+            throw new GradleException('War3 signing key/settings are missing. See docs/signing.md.')
+        }
+        def keyStore = java.security.KeyStore.getInstance(war3KeyStore, war3StorePassword.toCharArray())
+        def certificate = keyStore.getCertificate(war3KeyAlias)
+        if (certificate == null || keyStore.getKey(war3KeyAlias, war3KeyPassword.toCharArray()) == null) {
+            throw new GradleException('War3 signing alias or key password is invalid.')
+        }
+        def actual = java.security.MessageDigest.getInstance('SHA-256').digest(certificate.encoded).encodeHex().toString()
+        def expected = rootProject.file('gradle/war3-signing-sha256.txt').text.trim()
+        if (actual != expected) {
+            throw new GradleException('Signing certificate differs from the fixed War3 certificate.')
+        }
+        logger.lifecycle('Verified fixed War3 signing certificate: ' + actual)
+    }
+}
+tasks.configureEach {
+    if (name.startsWith('validateSigning')) dependsOn(verifyWar3Signing)
+}
+
 android {
     // namespace 必须保持 com.winlator：cpp/winlator/src/jni_onload.c 用字符串
     // "com/winlator/core/GPUHelper" 等注册 native 方法，改 namespace 会让 RegisterNatives 失败。
@@ -12,8 +52,8 @@ android {
         applicationId 'com.winlator.War3'
         minSdkVersion 26
         targetSdkVersion 28
-        versionCode 35
-        versionName "11.2.cn.06-war3"
+        versionCode 36
+        versionName "11.2.cn.06-war3.1"
 
         // 宿主包名注入 native：X11/vortek socket 与 cache 路径据此拼接，不再硬编码 com.winlator。
         // arguments 必须在 defaultConfig.externalNativeBuild.cmake 上(ExternalNativeCmakeOptions)，
@@ -27,23 +67,19 @@ android {
         }
     }
 
-    // 签名：keystore/war3-release.jks，密码从 gradle.properties 或环境变量读，
-    // 避免把口令写死在受版本管理的文件里。
+    // Both build types share one certificate; packaging fails if its key is unavailable.
     signingConfigs {
         release {
-            def ksPath = project.findProperty('WAR3_KEYSTORE') ?: 'keystore/war3-release.jks'
-            def ksFile = rootProject.file(ksPath)
-            if (ksFile.exists()) {
-                storeFile ksFile
-                storePassword (project.findProperty('WAR3_STORE_PASS') ?: System.getenv('WAR3_STORE_PASS'))
-                keyAlias (project.findProperty('WAR3_KEY_ALIAS') ?: 'war3')
-                keyPassword (project.findProperty('WAR3_KEY_PASS') ?: System.getenv('WAR3_KEY_PASS'))
-            }
+            storeFile war3KeyStore
+            storePassword war3StorePassword
+            keyAlias war3KeyAlias
+            keyPassword war3KeyPassword
         }
     }
 
     buildTypes {
         debug {
+            signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
 
@@ -60,10 +96,7 @@ android {
                 abiFilters 'arm64-v8a'
             }
 
-            // 仅在 keystore 存在时挂签名，避免 CI 无密钥时直接失败
-            if (rootProject.file(project.findProperty('WAR3_KEYSTORE') ?: 'keystore/war3-release.jks').exists()) {
-                signingConfig signingConfigs.release
-            }
+            signingConfig signingConfigs.release
         }
     }
 

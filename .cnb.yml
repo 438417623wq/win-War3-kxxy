@@ -13,23 +13,15 @@ main:
             rm -rf app/src/main/assets
             rm -rf app/src/main/cpp
 
-        - name: create-debug-keystore
+        - name: restore-fixed-signing-key
           script: |
-            keytool -genkey -v -keystore debug.keystore \
-              -alias androiddebugkey \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass android -keypass android \
-              -dname "CN=Debug, OU=Debug, O=Debug, L=Debug, ST=Debug, C=US"
+            bash .ci/restore-signing.sh
 
         - name: build-release-apk
           timeout: 30m
           script: |
             chmod +x gradlew
-            ./gradlew assembleRelease --no-daemon -PskipNative \
-              -Pandroid.injected.signing.store.file=$PWD/debug.keystore \
-              -Pandroid.injected.signing.store.password=android \
-              -Pandroid.injected.signing.key.alias=androiddebugkey \
-              -Pandroid.injected.signing.key.password=android
+            ./gradlew assembleRelease --no-daemon -PskipNative
 
         - name: rename-apk
           script: |

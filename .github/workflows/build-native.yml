@@ -1,4 +1,4 @@
-name: 编译apk（含C编译，不含assets）
+name: 原生编译检查（固定签名，不含assets）
 
 on:
   workflow_dispatch:
@@ -7,9 +7,16 @@ env:
   JAVA_VERSION: '17'
   NDK_VERSION: '24.0.8215888'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      WAR3_KEYSTORE_BASE64: ${{ secrets.WAR3_KEYSTORE_BASE64 }}
+      WAR3_STORE_PASS: ${{ secrets.WAR3_STORE_PASS }}
+      WAR3_KEY_PASS: ${{ secrets.WAR3_KEY_PASS }}
 
     steps:
       - name: Checkout
@@ -44,22 +51,13 @@ jobs:
         run: |
           sdkmanager --install "ndk;${{ env.NDK_VERSION }}" "cmake;3.22.1"
 
-      - name: Create debug keystore
-        run: |
-          keytool -genkey -v -keystore debug.keystore \
-            -alias androiddebugkey \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass android -keypass android \
-            -dname "CN=Debug, OU=Debug, O=Debug, L=Debug, ST=Debug, C=US"
+      - name: Restore fixed signing key
+        run: bash .ci/restore-signing.sh
 
       - name: Build release APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon \
-            -Pandroid.injected.signing.store.file=$PWD/debug.keystore \
-            -Pandroid.injected.signing.store.password=android \
-            -Pandroid.injected.signing.key.alias=androiddebugkey \
-            -Pandroid.injected.signing.key.password=android
+          ./gradlew assembleRelease --no-daemon
 
       - name: Rename APK
         run: |

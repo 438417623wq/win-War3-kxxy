@@ -1,4 +1,4 @@
-name: 编译apk（仅编译java）
+name: 编译完整安装包（固定签名）
 
 on:
   push:
@@ -7,10 +7,18 @@ on:
 
 env:
   JAVA_VERSION: '17'
+  NDK_VERSION: '24.0.8215888'
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      WAR3_KEYSTORE_BASE64: ${{ secrets.WAR3_KEYSTORE_BASE64 }}
+      WAR3_STORE_PASS: ${{ secrets.WAR3_STORE_PASS }}
+      WAR3_KEY_PASS: ${{ secrets.WAR3_KEY_PASS }}
     
     steps:
       - name: Checkout
@@ -18,15 +26,6 @@ jobs:
         with:
           lfs: false # 彻底禁止下载任何LFS文件
           fetch-depth: 1 # 只拉取最新一次提交
-
-      - name: Remove assets
-        run: rm -rf app/src/main/assets
-
-      - name: Remove native sources
-        # 配合下面 assembleRelease 的 -PskipNative：本流程不编译任何 C/C++。
-        # 删掉 cpp 还能在 -PskipNative 万一被漏掉时立刻构建失败，
-        # 而不是悄悄退回去做一次完整的原生编译。
-        run: rm -rf app/src/main/cpp
 
       - name: Set up JDK
         uses: actions/setup-java@v5
@@ -47,22 +46,24 @@ jobs:
           # 所以升级之后这条覆盖依然必须保留。
           packages: platform-tools
 
-      - name: Create debug keystore
+      - name: Install NDK and CMake
         run: |
-          keytool -genkey -v -keystore debug.keystore \
-            -alias androiddebugkey \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass android -keypass android \
-            -dname "CN=Debug, OU=Debug, O=Debug, L=Debug, ST=Debug, C=US"
+          sdkmanager --install "ndk;${{ env.NDK_VERSION }}" "cmake;3.22.1"
+
+      - name: Restore fixed signing key
+        run: bash .ci/restore-signing.sh
       
       - name: Build release APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon -PskipNative \
-            -Pandroid.injected.signing.store.file=$PWD/debug.keystore \
-            -Pandroid.injected.signing.store.password=android \
-            -Pandroid.injected.signing.key.alias=androiddebugkey \
-            -Pandroid.injected.signing.key.password=android
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon
+
+      - name: Verify APK certificate
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee apk-certificate.txt
+          EXPECTED=$(tr -d '\r\n' < gradle/war3-signing-sha256.txt)
+          grep -F "certificate SHA-256 digest: $EXPECTED" apk-certificate.txt
       
       - name: Rename APK
         run: |
@@ -75,6 +76,8 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: apk
-          path: "*.apk"
-          retention-days: 7
+          name: War3-full-signed
+          path: |
+            *.apk
+            apk-certificate.txt
+          retention-days: 30
