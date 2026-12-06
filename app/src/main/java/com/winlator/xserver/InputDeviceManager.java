@@ -68,6 +68,10 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
         return pointWindow;
     }
 
+    private FullscreenTransformation getPointerTransformation(Window window) {
+        return window.getInputTransformation(pointWindow, xServer.windowManager.getFocusedWindow());
+    }
+
     private void sendEvent(Window window, int eventId, Event event) {
         Window grabWindow = xServer.grabManager.getWindow();
         // 抓取期间不检查窗口的 enabled 标志：抓取是 X 协议语义，wine 的鼠标裁剪窗口
@@ -124,9 +128,9 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
 
         short xA = xServer.pointer.getX();
         short yA = xServer.pointer.getY();
-        FullscreenTransformation fullscreenTransformationB = windowB.getFullscreenTransformation();
-        if (fullscreenTransformationB != null) {
-            short[] transformedPoint = fullscreenTransformationB.transformPointerCoords(xA, yA);
+        FullscreenTransformation fullscreenTransformationA = windowA.getInputTransformation();
+        if (fullscreenTransformationA != null) {
+            short[] transformedPoint = fullscreenTransformationA.transformPointerCoords(xA, yA);
             xA = transformedPoint[0];
             yA = transformedPoint[1];
         }
@@ -134,9 +138,9 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
 
         short xB = xServer.pointer.getX();
         short yB = xServer.pointer.getY();
-        FullscreenTransformation fullscreenTransformationA = windowA.getFullscreenTransformation();
-        if (fullscreenTransformationA != null) {
-            short[] transformedPoint = fullscreenTransformationA.transformPointerCoords(xB, yB);
+        FullscreenTransformation fullscreenTransformationB = windowB.getInputTransformation();
+        if (fullscreenTransformationB != null) {
+            short[] transformedPoint = fullscreenTransformationB.transformPointerCoords(xB, yB);
             xB = transformedPoint[0];
             yB = transformedPoint[1];
         }
@@ -167,7 +171,7 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
                 short x = xServer.pointer.getX();
                 short y = xServer.pointer.getY();
 
-                FullscreenTransformation fullscreenTransformation = grabWindow.getFullscreenTransformation();
+                FullscreenTransformation fullscreenTransformation = getPointerTransformation(grabWindow);
                 if (fullscreenTransformation != null) {
                     short[] transformedPoint = fullscreenTransformation.transformPointerCoords(x, y);
                     x = transformedPoint[0];
@@ -200,7 +204,7 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
                 short x = xServer.pointer.getX();
                 short y = xServer.pointer.getY();
 
-                FullscreenTransformation fullscreenTransformation = eventWindow.getFullscreenTransformation();
+                FullscreenTransformation fullscreenTransformation = getPointerTransformation(eventWindow);
                 if (fullscreenTransformation != null) {
                     short[] transformedPoint = fullscreenTransformation.transformPointerCoords(x, y);
                     x = transformedPoint[0];
@@ -229,7 +233,7 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
         if (grabWindow != null || window != null) {
             Window eventWindow = window != null ? window : grabWindow;
 
-            FullscreenTransformation fullscreenTransformation = eventWindow.getFullscreenTransformation();
+            FullscreenTransformation fullscreenTransformation = getPointerTransformation(eventWindow);
             if (fullscreenTransformation != null) {
                 short[] transformedPoint = fullscreenTransformation.transformPointerCoords(x, y);
                 x = transformedPoint[0];
@@ -265,7 +269,7 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
         short x = xServer.pointer.getX();
         short y = xServer.pointer.getY();
 
-        FullscreenTransformation fullscreenTransformation = eventWindow.getFullscreenTransformation();
+        FullscreenTransformation fullscreenTransformation = getPointerTransformation(eventWindow);
         if (fullscreenTransformation != null) {
             short[] transformedPoint = fullscreenTransformation.transformPointerCoords(x, y);
             x = transformedPoint[0];
@@ -304,7 +308,7 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
         short x = xServer.pointer.getX();
         short y = xServer.pointer.getY();
 
-        FullscreenTransformation fullscreenTransformation = eventWindow.getFullscreenTransformation();
+        FullscreenTransformation fullscreenTransformation = getPointerTransformation(eventWindow);
         if (fullscreenTransformation != null) {
             short[] transformedPoint = fullscreenTransformation.transformPointerCoords(x, y);
             x = transformedPoint[0];

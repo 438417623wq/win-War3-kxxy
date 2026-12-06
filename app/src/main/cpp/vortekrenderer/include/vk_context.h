@@ -18,6 +18,8 @@ typedef struct VkContext {
     uint64_t totalAllocationSize;
     uint8_t presentMode;
     uint16_t maxFramerate;
+    /* 设备当前显示模式刷新率（Hz），由 Java 侧传入；0 表示未知，回退 60 */
+    uint16_t displayRefreshRate;
 
     bool hasExternalMemoryFd;
     bool hasExternalMemoryDMABuf;

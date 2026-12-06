@@ -15,6 +15,7 @@ import com.winlator.core.KeyValueSet;
 import com.winlator.core.StringUtils;
 import com.winlator.widget.GPUCardAdapter;
 import com.winlator.xenvironment.RootFS;
+import com.winlator.wc3.LauncherConfig;
 
 import java.io.File;
 
@@ -66,6 +67,11 @@ public class DXVKConfigDialog extends ContentDialog {
                 newConfig.put("customDevice", String.format("%04x", gpuCard.deviceId)+":"+String.format("%04x", gpuCard.vendorId)+":"+gpuCard.name);
             }
 
+            // 开关由启动器维护，这里只负责别把它弄丢
+            if (config.getBoolean(LauncherConfig.DXWRAPPER_KEY_UNLOCK_FPS)) {
+                newConfig.put(LauncherConfig.DXWRAPPER_KEY_UNLOCK_FPS, "1");
+            }
+
             anchor.setTag(newConfig.toString());
         });
     }
@@ -98,6 +104,13 @@ public class DXVKConfigDialog extends ContentDialog {
         if (!framerate.isEmpty() && !framerate.equals("0")) {
             content += "dxgi.maxFrameRate = "+framerate+"\n";
             content += "d3d9.maxFrameRate = "+framerate+"\n";
+        }
+
+        // 启动器的「解锁帧率」开关：忽略游戏请求的垂直同步，按渲染速度present。
+        // WC3 默认全屏窗口化 + vsync，正是 60 帧锁定的直接原因。
+        if (config.getBoolean(LauncherConfig.DXWRAPPER_KEY_UNLOCK_FPS)) {
+            content += "d3d9.presentInterval = 0\n";
+            content += "dxgi.syncInterval = 0\n";
         }
 
         String customDevice = config.get("customDevice");

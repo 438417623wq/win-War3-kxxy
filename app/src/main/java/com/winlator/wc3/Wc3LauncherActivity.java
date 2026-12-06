@@ -97,6 +97,7 @@ public class Wc3LauncherActivity extends AppCompatActivity {
     private TextView gamePathText;
     private TextView profileValue;
     private TextView presetValue;
+    private TextView fpsValue;
     private TextView exeValue;
     private Wc3MapPanel homeMapPanel;
     private MapLibraryStore mapLibraryStore;
@@ -180,6 +181,7 @@ public class Wc3LauncherActivity extends AppCompatActivity {
         gamePathText = findViewById(R.id.GamePathText);
         profileValue = findViewById(R.id.ProfileValue);
         presetValue = findViewById(R.id.PresetValue);
+        fpsValue = findViewById(R.id.FpsValue);
         exeValue = findViewById(R.id.ExeValue);
         mapLibraryStore = new MapLibraryStore(this);
 
@@ -199,6 +201,7 @@ public class Wc3LauncherActivity extends AppCompatActivity {
         findViewById(R.id.LaunchButton).setOnClickListener((v) -> launchGame());
         findViewById(R.id.PresetCard).setOnClickListener((v) -> cyclePreset());
         findViewById(R.id.ProfileCard).setOnClickListener((v) -> cycleProfile());
+        findViewById(R.id.FpsCard).setOnClickListener((v) -> toggleFpsUnlock());
         findViewById(R.id.ExeButton).setOnClickListener((v) -> showExePicker());
         findViewById(R.id.OpenWinlatorButton).setOnClickListener((v) -> openWinlator());
 
@@ -484,9 +487,26 @@ public class Wc3LauncherActivity extends AppCompatActivity {
 
     private void updateQuickCards() {
         LauncherConfig.Preset preset = config.getPreset();
-        presetValue.setText(preset.label);
+        presetValue.setText(preset.label + " · " + preset.screenSize);
         profileValue.setText(getProfileLabel(config.getControlsProfile()));
         exeValue.setText(config.resolveExeName());
+
+        boolean fpsUnlock = config.isFpsUnlockEnabled();
+        fpsValue.setText(fpsUnlock ? R.string.wc3_fps_unlocked : R.string.wc3_fps_locked);
+        fpsValue.setTextColor(fpsUnlock ? 0xFF8FD0FF : 0xFFE8ECF4);
+    }
+
+    /**
+     * 切换「解锁帧率」。
+     *
+     * <p>同时做两件事：启动参数追加 {@code -nativefullscr}（绕开窗口化 vsync），
+     * 并在 dxvk.conf 里关掉垂直同步（覆盖游戏请求）。下次启动生效。
+     */
+    private void toggleFpsUnlock() {
+        boolean enabled = !config.isFpsUnlockEnabled();
+        config.setFpsUnlockEnabled(enabled);
+        updateQuickCards();
+        AppUtils.showToast(this, enabled ? R.string.wc3_fps_unlock_on : R.string.wc3_fps_unlock_off);
     }
 
     /** 弹出启动程序选择框：列出游戏根目录下的 .exe，选中后持久化。 */
@@ -1570,10 +1590,12 @@ public class Wc3LauncherActivity extends AppCompatActivity {
         File exeFile = new File(gameDir, exeName);
         if (!exeFile.isFile()) exeFile = new File(gameDir, LauncherConfig.WAR3_EXE);
 
-        String execArgs = config.buildExecArgs(launchMap);
+        String execArgs = config.applyFpsUnlock(config.buildExecArgs(launchMap));
 
         try {
-            JSONObject overrides = config.buildOverrides();
+            JSONObject overrides = config.buildOverrides(container);
+            android.util.Log.i("Wc3Launcher", "launch exe=" + exeFile.getName()
+                + " args=" + execArgs + " overrides=" + overrides);
 
             Intent intent = new Intent(this, ExternalLaunchActivity.class);
             intent.putExtra("container_id", container.id);
@@ -1625,12 +1647,12 @@ public class Wc3LauncherActivity extends AppCompatActivity {
         // -loadfile 只有真正的游戏主程序认，必须用它而不是 loader。
         File exeFile = new File(gameDir, config.resolveExeName());
 
-        String execArgs = MapScanner.mapExecArgs(relativePath);
+        String execArgs = config.applyFpsUnlock(MapScanner.mapExecArgs(relativePath));
         android.util.Log.i("Wc3SetupPatch", "launching patched map: exe=" + exeFile.getPath()
             + " args=" + execArgs);
 
         try {
-            JSONObject overrides = config.buildOverrides();
+            JSONObject overrides = config.buildOverrides(container);
 
             Intent intent = new Intent(this, ExternalLaunchActivity.class);
             intent.putExtra("container_id", container.id);

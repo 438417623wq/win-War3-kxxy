@@ -614,6 +614,11 @@
     <string name="wc3_profile_label">虚拟按键</string>
     <string name="wc3_profile_disabled">已关闭</string>
     <string name="wc3_profile_changed">虚拟按键已切换为 %1$s</string>
+    <string name="wc3_fps_label">帧率</string>
+    <string name="wc3_fps_locked">锁定 60</string>
+    <string name="wc3_fps_unlocked">已解锁</string>
+    <string name="wc3_fps_unlock_on">已解锁帧率：原生全屏 + 关闭垂直同步，重开游戏生效</string>
+    <string name="wc3_fps_unlock_off">已恢复默认 60 帧锁定，重开游戏生效</string>
     <string name="wc3_maps_title">地图管理</string>
     <string name="wc3_map_count">%1$d 张</string>
     <string name="wc3_maps_dir_note">W://WarcraftIII//Maps//</string>

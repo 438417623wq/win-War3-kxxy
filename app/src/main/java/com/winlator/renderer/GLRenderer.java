@@ -51,7 +51,7 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
     private final Drawable rootCursorDrawable;
     private final ArrayList<RenderableWindow> renderableWindows = new ArrayList<>();
     private boolean forceWindowsFullscreen;
-    private boolean fullscreen = false;
+    private volatile boolean fullscreen = false;
     private boolean toggleFullscreen = false;
     protected boolean viewportNeedsUpdate = true;
     private boolean cursorVisible = true;
@@ -127,7 +127,7 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
             if (fullscreen) {
                 GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight);
             }
-            else GLES20.glViewport(viewTransformation.viewOffsetX, viewTransformation.viewOffsetY, viewTransformation.viewWidth, viewTransformation.viewHeight);
+            else GLES20.glViewport(viewTransformation.viewOffsetX, surfaceHeight - viewTransformation.viewOffsetY - viewTransformation.viewHeight, viewTransformation.viewWidth, viewTransformation.viewHeight);
             viewportNeedsUpdate = false;
         }
 
@@ -315,7 +315,8 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
                 short height = window.getHeight();
                 FullscreenTransformation fullscreenTransformation = null;
 
-                boolean inBounds = width >= ScreenInfo.MIN_WIDTH && height >= ScreenInfo.MIN_HEIGHT && width < xServer.screenInfo.width && height < xServer.screenInfo.height;
+                boolean inBounds = width >= ScreenInfo.MIN_WIDTH && height >= ScreenInfo.MIN_HEIGHT
+                    && (width != xServer.screenInfo.width || height != xServer.screenInfo.height);
                 if (window.getType() == Window.Type.NORMAL && inBounds && window.hasNoDecorations()) {
                     fullscreenTransformation = window.getFullscreenTransformation();
                     if (fullscreenTransformation == null) window.setFullscreenTransformation(fullscreenTransformation = new FullscreenTransformation(window));
@@ -334,7 +335,10 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
 
                 renderableWindows.add(new RenderableWindow(window.getContent(), x, y, transparent, fullscreenTransformation));
             }
-            else renderableWindows.add(new RenderableWindow(window.getContent(), x, y, transparent, null));
+            else {
+                window.setFullscreenTransformation(null);
+                renderableWindows.add(new RenderableWindow(window.getContent(), x, y, transparent, null));
+            }
         }
 
         for (Window child : window.getChildren()) {
@@ -402,6 +406,8 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
 
     public void setForceWindowsFullscreen(boolean forceWindowsFullscreen) {
         this.forceWindowsFullscreen = forceWindowsFullscreen;
+        xServerView.queueEvent(this::updateScene);
+        xServerView.requestRender();
     }
 
     public boolean isFullscreen() {

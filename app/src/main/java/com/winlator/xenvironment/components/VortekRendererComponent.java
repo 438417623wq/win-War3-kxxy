@@ -1,6 +1,10 @@
 package com.winlator.xenvironment.components;
 
 import android.content.Context;
+import android.hardware.display.DisplayManager;
+import android.os.Build;
+import android.view.Display;
+import android.view.WindowManager;
 
 import androidx.annotation.Keep;
 
@@ -9,6 +13,7 @@ import com.winlator.core.GPUHelper;
 import com.winlator.core.GeneralComponents;
 import com.winlator.core.KeyValueSet;
 import com.winlator.renderer.GPUImage;
+import com.winlator.wc3.LauncherConfig;
 import com.winlator.xconnector.ConnectedClient;
 import com.winlator.xconnector.ConnectionHandler;
 import com.winlator.xconnector.RequestHandler;
@@ -43,13 +48,22 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
         public byte resourceMemoryType = 0;
         public byte presentMode = (byte)VortekConfigDialog.DEFAULT_PRESENT_MODE.ordinal();
         public short maxFramerate = 0;
+        /**
+         * 设备当前显示模式的刷新率（Hz），0 表示取不到。
+         *
+         * <p>native 侧原先在「FIFO + 帧率 0」时硬编码 60 来模拟 vsync，导致 120Hz 屏也
+         * 只能跑到 60；改成跟随这个值后，FIFO 才真的是"跟随屏幕"。
+         */
+        public short displayRefreshRate = 0;
         public String[] exposedDeviceExtensions = null;
         public String libvulkanPath = null;
 
         public static Options fromKeyValueSet(Context context, KeyValueSet config) {
-            if (config == null || config.isEmpty()) return new Options();
-
             Options options = new Options();
+            // 先取刷新率：即使配置为空也要拿到，FIFO 的节流频率依赖它
+            options.displayRefreshRate = queryDisplayRefreshRate(context);
+            if (config == null || config.isEmpty()) return options;
+
             String exposedDeviceExtensions = config.get("exposedDeviceExtensions", "all");
             if (!exposedDeviceExtensions.isEmpty() && !exposedDeviceExtensions.equals("all")) {
                 options.exposedDeviceExtensions = exposedDeviceExtensions.split("\\|");
@@ -66,10 +80,47 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
             options.resourceMemoryType = (byte)config.getInt("resourceMemoryType");
             options.presentMode = (byte)config.getInt("presentMode", VortekConfigDialog.DEFAULT_PRESENT_MODE.ordinal());
             options.maxFramerate = (short)config.getInt("framerate");
+            options.displayRefreshRate = queryDisplayRefreshRate(context);
+
+            // 启动器的「解锁帧率」开关：即便容器里存着 FIFO / 60，也强制走不节流的 MAILBOX
+            if (isFpsUnlocked(config)) {
+                options.presentMode = (byte)LauncherConfig.VORTEK_PRESENT_MODE_MAILBOX;
+                options.maxFramerate = 0;
+            }
 
             String adrenotoolsDriver = config.get("adrenotoolsDriver");
             options.libvulkanPath = GeneralComponents.getDefinitivePath(GeneralComponents.Type.ADRENOTOOLS_DRIVER, context, adrenotoolsDriver);
             return options;
+        }
+
+        /** 配置里是否带着「解锁帧率」标记（纯 Java，便于单测）。 */
+        static boolean isFpsUnlocked(KeyValueSet config) {
+            return config != null && config.getBoolean(LauncherConfig.VORTEK_KEY_UNLOCK_FPS);
+        }
+
+        /**
+         * 读取设备当前显示模式的刷新率。
+         *
+         * <p>取不到时返回 0，由 native 侧回退到 60，避免除零。
+         */
+        static short queryDisplayRefreshRate(Context context) {
+            if (context == null) return 0;
+            Display display = null;
+            DisplayManager displayManager = (DisplayManager)context.getSystemService(Context.DISPLAY_SERVICE);
+            if (displayManager != null) display = displayManager.getDisplay(Display.DEFAULT_DISPLAY);
+            if (display == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display = context.getDisplay();
+            if (display == null) {
+                WindowManager windowManager = (WindowManager)context.getSystemService(Context.WINDOW_SERVICE);
+                if (windowManager != null) display = windowManager.getDefaultDisplay();
+            }
+            if (display == null) return 0;
+
+            Display.Mode mode = display.getMode();
+            float refreshRate = mode != null ? mode.getRefreshRate() : display.getRefreshRate();
+            short result = refreshRate > 0 ? (short)Math.round(refreshRate) : 0;
+            android.util.Log.i("VortekCtx", "displayRefreshRate=" + result
+                + " mode=" + (mode != null ? mode.getModeId() : -1) + " raw=" + refreshRate);
+            return result;
         }
     }
 

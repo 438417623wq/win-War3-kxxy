@@ -71,7 +71,9 @@ import com.winlator.inputcontrols.InputControlsManager;
 import com.winlator.math.Mathf;
 import com.winlator.renderer.GLRenderer;
 import com.winlator.services.ForegroundService;
+import com.winlator.wc3.WarcraftDisplayConfig;
 import com.winlator.widget.FrameRating;
+import com.winlator.widget.FloatingControlsView;
 import com.winlator.widget.InputControlsView;
 import com.winlator.widget.MagnifierView;
 import com.winlator.widget.TouchpadView;
@@ -110,6 +112,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private XServerView xServerView;
     private InputControlsView inputControlsView;
     private TouchpadView touchpadView;
+    private FloatingControlsView floatingControlsView;
+    private boolean floatingControlsHostResumed;
     private XEnvironment environment;
     private DrawerLayout drawerLayout;
     private Container container;
@@ -352,6 +356,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        updateFloatingControlsState();
 
         if (hasFocus) {
             if (capturePointerOnExternalMouse) {
@@ -372,6 +377,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     @Override
     public void onResume() {
         super.onResume();
+        floatingControlsHostResumed = true;
         if (environment != null) {
             xServerView.onResume();
             environment.onResume();
@@ -380,11 +386,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             inputControlsView.setOverlayOpacity(preferences.getFloat("overlay_opacity", InputControlsView.DEFAULT_OVERLAY_OPACITY));
             inputControlsView.invalidate();
         }
+        updateFloatingControlsState();
         ForegroundService.onResumeSession(this);
     }
 
     @Override
     public void onPause() {
+        floatingControlsHostResumed = false;
+        updateFloatingControlsState();
         ForegroundService.onPauseSession(this);
         super.onPause();
         if (environment != null && !isInPictureInPictureMode() && !isInMultiWindowMode()) {
@@ -397,10 +406,25 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         ForegroundService.setPipMode(isInPictureInPictureMode);
+        if (floatingControlsView != null) {
+            floatingControlsView.setVisibility(!isInPictureInPictureMode &&
+                    getSharedPreferences("floating_controls", MODE_PRIVATE).getBoolean("enabled", true)
+                    ? View.VISIBLE : View.GONE);
+            updateFloatingControlsState();
+        }
+    }
+
+    private void updateFloatingControlsState() {
+        if (floatingControlsView == null) return;
+        floatingControlsView.setHostActive(floatingControlsHostResumed && hasWindowFocus()
+                && !isInPictureInPictureMode()
+                && !drawerLayout.isDrawerVisible(GravityCompat.START));
     }
 
     @Override
     protected void onDestroy() {
+        floatingControlsHostResumed = false;
+        updateFloatingControlsState();
         winHandler.stop();
         if (environment != null) environment.stopEnvironmentComponents();
         // 兜底：Activity 未经 exit() 而销毁时也要停掉 logcat，避免进程泄漏。
@@ -412,6 +436,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     @Override
     public void onBackPressed() {
+        if (floatingControlsView != null && floatingControlsView.closePanel()) return;
         if (environment != null) {
             if (!drawerLayout.isDrawerOpen(GravityCompat.START)) {
                 drawerLayout.openDrawer(GravityCompat.START);
@@ -432,6 +457,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 showInputControlsDialog();
                 drawerLayout.closeDrawers();
                 break;
+            case R.id.menu_item_floating_controls:
+                if (floatingControlsView != null) {
+                    boolean visible = floatingControlsView.getVisibility() != View.VISIBLE;
+                    floatingControlsView.setControlsVisible(visible);
+                    item.setChecked(visible);
+                }
+                drawerLayout.closeDrawers();
+                break;
             case R.id.menu_item_toggle_fullscreen:
                 renderer.toggleFullscreen();
                 drawerLayout.closeDrawers();
@@ -439,6 +472,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 break;
             case R.id.menu_item_move_cursor_to_touchpoint:
                 touchpadView.setMoveCursorToTouchpoint(!touchpadView.isMoveCursorToTouchpoint());
+                if (floatingControlsView != null) floatingControlsView.syncState();
                 drawerLayout.closeDrawers();
                 break;
             case R.id.menu_item_task_manager:
@@ -552,6 +586,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         if (verifyUserRegistry()) containerDataChanged = true;
+        String executablePath = shortcut != null ? shortcut.path : getIntent().getStringExtra("exec_path");
+        if (WarcraftDisplayConfig.shouldSync(container.getName(), executablePath)) {
+            File userRegFile = new File(rootFS.getRootDir(), RootFS.WINEPREFIX+"/user.reg");
+            try (WineRegistryEditor registryEditor = new WineRegistryEditor(userRegFile)) {
+                WarcraftDisplayConfig.syncResolution(xServer.screenInfo, registryEditor::setDwordValue);
+            }
+        }
         if (extractDXWrapperFiles()) containerDataChanged = true;
 
         if (!wincomponents.equals(container.getExtra("wincomponents"))) {
@@ -738,6 +779,25 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         if (MainActivity.DEBUG_MODE) rootView.addView(AppUtils.createDebugMsgTextView(this));
+        if (!isGenerateWineprefix()) {
+            floatingControlsView = new FloatingControlsView(this, xServer, touchpadView, inputControlsView, new FloatingControlsView.Host() {
+                @Override public void showKeyboard() { AppUtils.showKeyboard(XServerDisplayActivity.this); }
+                @Override public void showInputControls() { showInputControlsDialog(); }
+                @Override public void showMenu() { drawerLayout.openDrawer(GravityCompat.START); }
+            });
+            rootView.addView(floatingControlsView);
+            NavigationView navigation = findViewById(R.id.NavigationView);
+            navigation.getMenu().findItem(R.id.menu_item_floating_controls)
+                    .setChecked(floatingControlsView.getVisibility() == View.VISIBLE);
+            drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+                @Override public void onDrawerSlide(@NonNull View drawerView, float slideOffset) {
+                    updateFloatingControlsState();
+                }
+                @Override public void onDrawerOpened(@NonNull View drawerView) { updateFloatingControlsState(); }
+                @Override public void onDrawerClosed(@NonNull View drawerView) { updateFloatingControlsState(); }
+            });
+            updateFloatingControlsState();
+        }
         AppUtils.observeSoftKeyboardVisibility(drawerLayout, renderer::setScreenOffsetYRelativeToCursor);
     }
 
@@ -830,6 +890,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         //touchpadView.setPointerButtonRightEnabled(false);
 
         touchpadView.setEnabled(!profile.isDisableMouseInput());
+        if (floatingControlsView != null) floatingControlsView.syncState();
         updateCursorVisibility();
 
         inputControlsView.invalidate();
@@ -845,6 +906,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         touchpadView.setPointerButtonRightEnabled(true);
 
         touchpadView.setEnabled(true);
+        if (floatingControlsView != null) floatingControlsView.syncState();
         updateCursorVisibility();
 
         inputControlsView.invalidate();

@@ -365,10 +365,17 @@ public class Window extends XResource {
     }
 
     public boolean containsPoint(short rootX, short rootY, boolean useFullscreenTransformation) {
-        short[] localPoint = rootPointToLocal(rootX, rootY, useFullscreenTransformation);
-        short width = fullscreenTransformation != null && useFullscreenTransformation ? fullscreenTransformation.width : this.width;
-        short height = fullscreenTransformation != null && useFullscreenTransformation ? fullscreenTransformation.height : this.height;
-        return localPoint[0] >= 0 && localPoint[1] >= 0 && localPoint[0] <= width && localPoint[1] <= height;
+        FullscreenTransformation transformation = useFullscreenTransformation ? getInputTransformation() : null;
+        if (transformation != null) {
+            if (rootX < transformation.x || rootY < transformation.y
+                    || rootX >= transformation.x + transformation.width
+                    || rootY >= transformation.y + transformation.height) return false;
+            short[] point = transformation.transformPointerCoords(rootX, rootY);
+            rootX = point[0];
+            rootY = point[1];
+        }
+        short[] localPoint = rootPointToLocal(rootX, rootY);
+        return localPoint[0] >= 0 && localPoint[1] >= 0 && localPoint[0] < width && localPoint[1] < height;
     }
 
     public short[] rootPointToLocal(short x, short y) {
@@ -520,6 +527,27 @@ public class Window extends XResource {
 
     public FullscreenTransformation getFullscreenTransformation() {
         return fullscreenTransformation;
+    }
+
+    public FullscreenTransformation getInputTransformation() {
+        for (Window window = this; window != null; window = window.parent) {
+            if (window.fullscreenTransformation != null) return window.fullscreenTransformation;
+        }
+        return null;
+    }
+
+    public FullscreenTransformation getInputTransformation(Window pointWindow, Window focusedWindow) {
+        FullscreenTransformation transformation = getInputTransformation();
+        if (transformation == null && pointWindow != null
+                && (!isInputOutput() || isAncestorOf(pointWindow))) {
+            transformation = pointWindow.getInputTransformation();
+        }
+        // Wine can grab an invisible clipping window that is a sibling of the game.
+        if (transformation == null && focusedWindow != null && (!isInputOutput()
+                || (parent == null && pointWindow != null && !pointWindow.isInputOutput()))) {
+            transformation = focusedWindow.getInputTransformation();
+        }
+        return transformation;
     }
 
     public void setFullscreenTransformation(FullscreenTransformation fullscreenTransformation) {

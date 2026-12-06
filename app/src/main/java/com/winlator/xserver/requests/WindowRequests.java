@@ -254,17 +254,15 @@ public abstract class WindowRequests {
         short rootX = client.xServer.pointer.getClampedX();
         short rootY = client.xServer.pointer.getClampedY();
         Window child = window.getChildByCoords(rootX, rootY, true);
-        short[] localPoint = window.rootPointToLocal(rootX, rootY);
-
-        if (child != null) {
-            FullscreenTransformation fullscreenTransformation = child.getFullscreenTransformation();
-            if (fullscreenTransformation != null) {
-                short[] transformedPoint = fullscreenTransformation.transformPointerCoords(rootX, rootY);
-                rootX = transformedPoint[0];
-                rootY = transformedPoint[1];
-                localPoint = child.rootPointToLocal(rootX, rootY);
-            }
+        Window pointWindow = client.xServer.windowManager.findPointWindow(rootX, rootY, true);
+        FullscreenTransformation transformation = window.getInputTransformation(pointWindow, client.xServer.windowManager.getFocusedWindow());
+        if (transformation != null) {
+            short[] transformedPoint = transformation.transformPointerCoords(rootX, rootY);
+            rootX = transformedPoint[0];
+            rootY = transformedPoint[1];
         }
+        // QueryPointer returns coordinates relative to the requested window, not its child.
+        short[] localPoint = window.rootPointToLocal(rootX, rootY);
 
         try (XStreamLock lock = outputStream.lock()) {
             outputStream.writeByte(RESPONSE_CODE_SUCCESS);
@@ -329,17 +327,40 @@ public abstract class WindowRequests {
             if (srcWidth == 0) srcWidth = (short)(srcWindow.getWidth() - srcX);
             if (srcHeight == 0) srcHeight = (short)(srcWindow.getHeight() - srcY);
 
-            short[] localPoint = srcWindow.rootPointToLocal(client.xServer.pointer.getX(), client.xServer.pointer.getY());
+            short pointerX = client.xServer.pointer.getX(), pointerY = client.xServer.pointer.getY();
+            FullscreenTransformation transformation = srcWindow.getInputTransformation(
+                client.xServer.inputDeviceManager.getPointWindow(), client.xServer.windowManager.getFocusedWindow());
+            if (transformation != null) {
+                short[] point = transformation.transformPointerCoords(pointerX, pointerY);
+                pointerX = point[0];
+                pointerY = point[1];
+            }
+            short[] localPoint = srcWindow.rootPointToLocal(pointerX, pointerY);
             boolean isContained = localPoint[0] >= srcX && localPoint[1] >= srcY && localPoint[0] < (srcX + srcWidth) && localPoint[1] < (srcY + srcHeight);
             if (!isContained) return;
         }
 
         if (dstWindow == null) {
-            client.xServer.pointer.setX(client.xServer.pointer.getX() + dstX);
-            client.xServer.pointer.setY(client.xServer.pointer.getY() + dstY);
+            short pointerX = client.xServer.pointer.getX(), pointerY = client.xServer.pointer.getY();
+            Window pointWindow = client.xServer.inputDeviceManager.getPointWindow();
+            FullscreenTransformation transformation = pointWindow != null
+                ? pointWindow.getInputTransformation(pointWindow, client.xServer.windowManager.getFocusedWindow()) : null;
+            if (transformation != null) {
+                short[] point = transformation.transformPointerCoords(pointerX, pointerY);
+                point = transformation.inverseTransformPointerCoords((short)(point[0] + dstX), (short)(point[1] + dstY));
+                client.xServer.pointer.setX(point[0]);
+                client.xServer.pointer.setY(point[1]);
+            }
+            else {
+                client.xServer.pointer.setX(pointerX + dstX);
+                client.xServer.pointer.setY(pointerY + dstY);
+            }
         }
         else {
             short[] localPoint = dstWindow.localPointToRoot(dstX, dstY);
+            FullscreenTransformation transformation = dstWindow.getInputTransformation(
+                client.xServer.inputDeviceManager.getPointWindow(), client.xServer.windowManager.getFocusedWindow());
+            if (transformation != null) localPoint = transformation.inverseTransformPointerCoords(localPoint[0], localPoint[1]);
             client.xServer.pointer.setX(localPoint[0]);
             client.xServer.pointer.setY(localPoint[1]);
         }

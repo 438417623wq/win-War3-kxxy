@@ -24,11 +24,24 @@ public class FullscreenTransformation {
     }
 
     public short[] transformPointerCoords(short x, short y) {
-        short[] localPoint = window.rootPointToLocal(x, y, true);
+        if (width <= 0 || height <= 0) return new short[]{x, y};
         float scaleX = (float)window.getWidth() / this.width;
         float scaleY = (float)window.getHeight() / this.height;
-        short transformedX = (short)Math.max(0, localPoint[0] * scaleX + window.getRootX());
-        short transformedY = (short)Math.max(0, localPoint[1] * scaleY + window.getRootY());
+        // Rendering uses an absolute desktop rectangle, even for a reparented window.
+        short transformedX = (short)(clamp((x - this.x) * scaleX, window.getWidth() - 1) + window.getRootX());
+        short transformedY = (short)(clamp((y - this.y) * scaleY, window.getHeight() - 1) + window.getRootY());
         return new short[]{transformedX, transformedY};
+    }
+
+    /** Inverse used when a game recenters or warps its cursor in guest root coordinates. */
+    public short[] inverseTransformPointerCoords(short x, short y) {
+        if (width <= 0 || height <= 0) return new short[]{x, y};
+        short displayX = (short)(this.x + clamp((x - window.getRootX()) * (float)width / window.getWidth(), width - 1));
+        short displayY = (short)(this.y + clamp((y - window.getRootY()) * (float)height / window.getHeight(), height - 1));
+        return new short[]{displayX, displayY};
+    }
+
+    private static float clamp(float value, int max) {
+        return Math.max(0, Math.min(max, value));
     }
 }

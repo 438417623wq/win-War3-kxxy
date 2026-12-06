@@ -121,11 +121,20 @@ VkContext* createVkContext(JNIEnv* env, jobject obj, int clientFd, jobject optio
     context->presentMode = getJFieldByName(env, options, "presentMode", "B").b;
     context->exposedDeviceExtensions = jstringArrayToCharArray(env, exposedDeviceExtensions);
     context->maxFramerate = getJFieldByName(env, options, "maxFramerate", "S").s;
+    context->displayRefreshRate = getJFieldByName(env, options, "displayRefreshRate", "S").s;
 
     if (context->maxFramerate > 0) context->presentMode = indexOfPresentMode(VK_PRESENT_MODE_FIFO_KHR);
     if (context->presentMode == indexOfPresentMode(VK_PRESENT_MODE_FIFO_KHR) && context->maxFramerate == 0) {
-        context->maxFramerate = 60;
+        /*
+         * FIFO 需要一个节流频率来模拟 vsync。以前这里写死 60，导致 90/120Hz 屏也被压到 60；
+         * 现在跟随设备实际刷新率，取不到时才回退 60。
+         */
+        context->maxFramerate = context->displayRefreshRate > 0 ? context->displayRefreshRate : 60;
     }
+
+    __android_log_print(ANDROID_LOG_INFO, "VortekCtx",
+        "presentMode=%u maxFramerate=%u displayRefreshRate=%u",
+        context->presentMode, context->maxFramerate, context->displayRefreshRate);
 
     pthread_mutex_init(&context->extraDataRequestsMutex, NULL);
 

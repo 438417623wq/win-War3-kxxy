@@ -26,6 +26,7 @@ public class TouchpadView extends FrameLayout {
     private float sensitivity = 1.0f;
     private boolean pointerButtonLeftEnabled = true;
     private boolean pointerButtonRightEnabled = true;
+    private boolean pointerButtonPressSuppressed;
     private boolean moveCursorToTouchpoint = false;
     private boolean twoFingersDrag = true;
     private boolean twoFingersRightClick = true;
@@ -57,6 +58,15 @@ public class TouchpadView extends FrameLayout {
 
         addView(impl);
         applySettings();
+        setPointerButtonPressSuppressed(pointerButtonPressSuppressed);
+    }
+
+    /** A separate on-screen mouse button owns the click; fingers here only move the cursor. */
+    public void setPointerButtonPressSuppressed(boolean suppressed) {
+        pointerButtonPressSuppressed = suppressed;
+        if (impl instanceof TouchpadViewV1) ((TouchpadViewV1) impl).setPointerButtonPressSuppressed(suppressed);
+        else if (impl instanceof TouchpadViewV2) ((TouchpadViewV2) impl).setPointerButtonPressSuppressed(suppressed);
+        else if (impl instanceof TouchpadViewV3) ((TouchpadViewV3) impl).setPointerButtonPressSuppressed(suppressed);
     }
 
     private void applySettings() {

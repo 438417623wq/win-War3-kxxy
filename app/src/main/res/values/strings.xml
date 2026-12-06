@@ -623,6 +623,11 @@
     <string name="wc3_profile_label">Virtual keys</string>
     <string name="wc3_profile_disabled">Disabled</string>
     <string name="wc3_profile_changed">Virtual keys switched to %1$s</string>
+    <string name="wc3_fps_label">Frame rate</string>
+    <string name="wc3_fps_locked">Locked 60</string>
+    <string name="wc3_fps_unlocked">Unlocked</string>
+    <string name="wc3_fps_unlock_on">FPS unlock on: native fullscreen plus vsync off. Restart the game to apply.</string>
+    <string name="wc3_fps_unlock_off">FPS unlock off: back to the default 60 FPS lock. Restart the game to apply.</string>
     <string name="wc3_maps_title">Maps</string>
     <string name="wc3_map_count">%1$d maps</string>
     <string name="wc3_maps_dir_note">W://WarcraftIII//Maps//</string>

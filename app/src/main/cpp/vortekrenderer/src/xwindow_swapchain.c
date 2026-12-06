@@ -191,7 +191,8 @@ static void setIdleImageThread(void* param) {
     const uint64_t timeout = 100000000;
     vulkanWrapper.vkWaitForFences(req->swapchain->device, 1, &swapchainImage->fence, VK_TRUE, timeout);
 
-    uint64_t frameTime = NSEC_PER_SEC / req->maxFramerate;
+    // maxFramerate 为 0 时视作不限帧：用 60 兜底只为了避免除零，正常情况下不会走到
+    uint64_t frameTime = NSEC_PER_SEC / (req->maxFramerate > 0 ? req->maxFramerate : 60);
     uint64_t now = nanoTime();
 
     uint64_t lastIdleTime = req->swapchain->lastIdleTime > 0 ? req->swapchain->lastIdleTime : now;

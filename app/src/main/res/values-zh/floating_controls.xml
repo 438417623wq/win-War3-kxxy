@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floating_controls">悬浮球操控</string>
+    <string name="floating_controls_hint">拖动悬浮球可换边。按住鼠标键，同时在游戏画面滑动可拖拽、框选。轻点 Shift / Ctrl / Alt 可锁定或松开。</string>
+    <string name="floating_close">收起</string>
+    <string name="floating_left_mouse">左键</string>
+    <string name="floating_right_mouse">右键</string>
+    <string name="floating_release">全松开</string>
+    <string name="floating_cursor_direct">鼠标：触点定位 · 点击切换</string>
+    <string name="floating_cursor_relative">鼠标：触摸板 · 点击切换</string>
+    <string name="floating_lock_modifier">锁定 / 松开 %1$s</string>
+    <string name="floating_menu">菜单</string>
+</resources>

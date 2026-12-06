@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floating_controls">Floating controls</string>
+    <string name="floating_controls_hint">Drag the ball to move it. Hold a mouse button and slide on the game to drag or select. Tap Shift / Ctrl / Alt to lock or release.</string>
+    <string name="floating_close">Close</string>
+    <string name="floating_left_mouse">Left</string>
+    <string name="floating_right_mouse">Right</string>
+    <string name="floating_release">Release</string>
+    <string name="floating_cursor_direct">Mouse: touch position · tap to switch</string>
+    <string name="floating_cursor_relative">Mouse: touchpad · tap to switch</string>
+    <string name="floating_lock_modifier">Lock / release %1$s</string>
+    <string name="floating_menu">Menu</string>
+</resources>

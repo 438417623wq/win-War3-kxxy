@@ -11,6 +11,7 @@ import com.winlator.core.GeneralComponents;
 import com.winlator.core.KeyValueSet;
 import com.winlator.core.StringUtils;
 import com.winlator.widget.MultiSelectionComboBox;
+import com.winlator.wc3.LauncherConfig;
 import com.winlator.xenvironment.components.VortekRendererComponent;
 
 public class VortekConfigDialog extends ContentDialog {
@@ -38,6 +39,8 @@ public class VortekConfigDialog extends ContentDialog {
         mscbExposedExtensions.setItems(deviceExtensions);
 
         KeyValueSet config = new KeyValueSet(anchor.getTag());
+        // 启动器「解锁帧率」打开时，呈现模式/帧率会被强制成 MAILBOX+不限帧，这里同步显示
+        final boolean fpsUnlocked = config.getBoolean(LauncherConfig.VORTEK_KEY_UNLOCK_FPS);
 
         String exposedDeviceExtensionsVal = config.get("exposedDeviceExtensions", "all");
         if (exposedDeviceExtensionsVal.contains("|")) exposedDeviceExtensionsVal = "all";
@@ -57,8 +60,14 @@ public class VortekConfigDialog extends ContentDialog {
         AppUtils.setSpinnerSelectionFromMemorySize(sMaxDeviceMemory, config.get("maxDeviceMemory", "0"));
         AppUtils.setSpinnerSelectionFromNumber(sImageCacheSize, config.get("imageCacheSize", String.valueOf(VortekRendererComponent.IMAGE_CACHE_SIZE)));
         sResourceMemoryType.setSelection(config.getInt("resourceMemoryType"));
-        sPresentMode.setSelection(config.getInt("presentMode", DEFAULT_PRESENT_MODE.ordinal()), false);
-        AppUtils.setSpinnerSelectionFromIdentifier(sFramerate, config.get("framerate", "0"));
+        if (fpsUnlocked) {
+            sPresentMode.setSelection(LauncherConfig.VORTEK_PRESENT_MODE_MAILBOX, false);
+            AppUtils.setSpinnerSelectionFromIdentifier(sFramerate, "0");
+        }
+        else {
+            sPresentMode.setSelection(config.getInt("presentMode", DEFAULT_PRESENT_MODE.ordinal()), false);
+            AppUtils.setSpinnerSelectionFromIdentifier(sFramerate, config.get("framerate", "0"));
+        }
 
         setOnConfirmCallback(() -> {
             KeyValueSet newConfig = new KeyValueSet();
@@ -67,8 +76,10 @@ public class VortekConfigDialog extends ContentDialog {
             newConfig.put("maxDeviceMemory", StringUtils.parseMemorySize(sMaxDeviceMemory.getSelectedItem()));
             newConfig.put("imageCacheSize", StringUtils.parseNumber(sImageCacheSize.getSelectedItem()));
             newConfig.put("resourceMemoryType", sResourceMemoryType.getSelectedItemPosition());
-            newConfig.put("presentMode", sPresentMode.getSelectedItemPosition());
-            newConfig.put("framerate", StringUtils.parseNumber(sFramerate.getSelectedItem()));
+            newConfig.put("presentMode", fpsUnlocked ? LauncherConfig.VORTEK_PRESENT_MODE_MAILBOX : sPresentMode.getSelectedItemPosition());
+            newConfig.put("framerate", fpsUnlocked ? "0" : StringUtils.parseNumber(sFramerate.getSelectedItem()));
+            // 开关由启动器维护，这里只负责别把它弄丢
+            if (fpsUnlocked) newConfig.put(LauncherConfig.VORTEK_KEY_UNLOCK_FPS, "1");
 
             String[] selectedItems = mscbExposedExtensions.getSelectedItems();
             if (selectedItems.length > 0) {
